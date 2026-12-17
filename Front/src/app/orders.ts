@@ -38,7 +38,7 @@ export class OrdersPage {
  readonly kind=this.purchase?'purchase':'sale';
  private readonly fb=inject(FormBuilder).nonNullable;
  private readonly http=inject(HttpClient);
- readonly filters=this.fb.group({q:'',status:'all',from:'',to:''});
+ readonly filters=this.fb.group({q:'',partner:'',status:'all',from:'',to:''});
  readonly query=signal('');
  readonly page=signal(1);
  readonly selected=signal('');
@@ -56,8 +56,9 @@ export class OrdersPage {
    lines:this.fb.array([this.line()])
  });
  constructor(){
-   if(inject(ActivatedRoute).snapshot.queryParamMap.get('status')==='open'){
-     this.filters.patchValue({status:'open'});this.apply();
+   const params=inject(ActivatedRoute).snapshot.queryParamMap;
+   if(params.has('partner')||params.has('status')){
+     this.filters.patchValue({status:params.get('status')==='open'?'open':'all',partner:params.get('partner')??''});this.apply();
    }
  }
  private line(){
@@ -70,10 +71,10 @@ export class OrdersPage {
  addLine(){if(this.form.controls.lines.length<100)this.form.controls.lines.push(this.line());}
  removeLine(index:number){if(this.form.controls.lines.length>1)this.form.controls.lines.removeAt(index);}
  apply(){
-   const {q,from,to,status}=this.filters.getRawValue();
+   const {q,from,to,status,partner}=this.filters.getRawValue();
    if(from && to && from>to)return;
    this.page.set(1);this.selected.set('');
-   this.query.set('&status='+status+'&q='+encodeURIComponent(q.trim())+(from?'&from='+from:'')+(to?'&to='+to:''));
+   this.query.set('&partner='+encodeURIComponent(partner)+'&status='+status+'&q='+encodeURIComponent(q.trim())+(from?'&from='+from:'')+(to?'&to='+to:''));
    this.orders.reload();
  }
  create(){

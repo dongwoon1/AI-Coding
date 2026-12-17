@@ -42,6 +42,7 @@
 }
 @if(message()){<p role="status" class="success">{{message()}}</p>}
 <form class="toolbar" [formGroup]="filters" (ngSubmit)="apply()">
+ @if(filters.controls.partner.value){<span class="tag">取引先：{{filters.controls.partner.value}}</span>}
  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>番号・取引先・担当者</mat-label><input matInput type="search" formControlName="q" maxlength="100"></mat-form-field>
  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{label}}日（開始）</mat-label><input matInput type="date" formControlName="from"></mat-form-field>
  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{label}}日（終了）</mat-label><input matInput type="date" formControlName="to"></mat-form-field>

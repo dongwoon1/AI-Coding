@@ -8,21 +8,26 @@ internal static class Stock
 
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/inventory", (string? q, int? page, NpgsqlDataSource db, CancellationToken ct) =>
-            List(false, q, page, db, ct));
+        api.MapGet("/inventory", (string? q, bool? low, int? page, NpgsqlDataSource db, CancellationToken ct) =>
+            List(false, q, page, db, ct,low??false));
         api.MapGet("/movements", (string? q, int? page, NpgsqlDataSource db, CancellationToken ct) =>
             List(true, q, page, db, ct));
         api.MapPost("/movements", Post).RequireAuthorization(p => p.RequireRole("admin"));
     }
 
     private static async Task<IResult> List(bool history, string? q, int? page, NpgsqlDataSource db,
-        CancellationToken ct)
+        CancellationToken ct, bool low=false)
     {
         if (q?.Length > 100 || page is < 1 or > 1000000) return Results.BadRequest();
         const string inventory = """
-            SELECT s.warehouse,w.name AS location,s.item,i.name,i.unit,s.quantity,count(*) OVER() AS total
+            SELECT s.warehouse,w.name AS location,s.item,i.name,i.unit,s.quantity,profile.threshold,count(*) OVER() AS total
             FROM inventory s JOIN warehouses w ON s.warehouse=w.code JOIN items i ON s.item=i.code
+            LEFT JOIN LATERAL (
+                SELECT (profile->>'threshold')::numeric AS threshold FROM directory_history
+                WHERE kind='items' AND code=s.item ORDER BY revision DESC LIMIT 1
+            ) profile ON true
             WHERE strpos(lower(concat_ws(' ',w.name,w.code,i.name,i.code)),lower($1))>0
+              AND (NOT $3 OR s.quantity<=profile.threshold)
             ORDER BY s.warehouse,s.item LIMIT 15 OFFSET $2
             """;
         const string movements = """
@@ -33,7 +38,9 @@ internal static class Stock
             WHERE strpos(lower(concat_ws(' ',w.name,w.code,i.name,i.code,s.reason,s.order_code,s.job)),lower($1))>0
             ORDER BY s.posted_at DESC,s.id LIMIT 15 OFFSET $2
             """;
-        return await PortalDb.Rows(db, history ? movements : inventory, ct, q?.Trim() ?? "", ((page??1)-1)*15);
+        var offset=((page??1)-1)*15;
+        return history ? await PortalDb.Rows(db,movements,ct,q?.Trim()??"",offset)
+            : await PortalDb.Rows(db,inventory,ct,q?.Trim()??"",offset,low);
     }
 
     // Serialize competing receipts/shipments for one line without granting UPDATE on orders.

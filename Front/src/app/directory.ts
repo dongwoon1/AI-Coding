@@ -1,7 +1,8 @@
+import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormRecord,FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -10,10 +11,11 @@ import { debounceTime, distinctUntilChanged, map, tap } from 'rxjs';
 import { Session } from './session';
 
 export interface Choice {code:string; name:string}
-interface Entry extends Choice { extra:string|null;label:string|null;version:string;total:number }
+interface Snapshot {revision:number;name:string;extra:string|null;editor:string;recorded:string;profile:Record<string,string>}
+interface Entry extends Choice { profile?:Record<string,string>|null; extra:string|null;label:string|null;version:string;total:number }
 
 @Component({
- imports:[ReactiveFormsModule,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
+ imports:[DatePipe,ReactiveFormsModule,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
  templateUrl:'./directory.html'
 })
 export class Directory {
@@ -28,6 +30,28 @@ export class Directory {
  readonly term=toSignal(this.search.valueChanges.pipe(debounceTime(240),map(s=>s.trim()),distinctUntilChanged(),tap(()=>this.page.set(1))),{initialValue:''});
  readonly entries=httpResource<Entry[]>(()=>'/api/directory/'+this.kind+'?q='+encodeURIComponent(this.term())+'&page='+this.page());
  readonly departments=httpResource<Choice[]>(()=>this.kind==='employees'?'/api/choices/departments':undefined);
+ readonly labels:Record<string,string>={contact:'担当者',phone:'電話番号',email:'メールアドレス',address:'住所',type:'取引区分',position:'役職',location:'所在地',grade:'鋼種・材質',specification:'規格・寸法',threshold:'補充基準数量'};
+ readonly keys=({
+    partners:['type','contact','phone','email','address'],employees:['position','phone','email'],
+    warehouses:['location','contact','phone'],departments:['location'],items:['grade','specification','threshold']
+ } as Record<string,string[]>)[this.kind];
+ readonly expanded=signal('');
+ readonly revisions=httpResource<Snapshot[]>(()=>this.expanded() && this.session.profile.value()?.admin?
+   '/api/directory/'+this.kind+'/'+encodeURIComponent(this.expanded())+'/history':undefined);
+ readonly profile=new FormRecord<FormControl<string>>({});
+ constructor(){
+   for(const key of this.keys){
+     const validators=[Validators.maxLength(160)];
+     if(key==='email')validators.push(Validators.email);
+     if(key==='phone')validators.push(Validators.pattern(/^[0-9+() -]{5,24}$/));
+     if(key==='threshold')validators.push(Validators.pattern(/^\d{1,12}(\.\d{1,3})?$/));
+     this.profile.addControl(key,this.fb.control('',validators));
+   }
+ }
+ display(key:string,value?:string){
+   if(!value)return '—';
+   return key==='type'?({customer:'販売先',supplier:'仕入先',both:'販売先・仕入先'} as Record<string,string>)[value]:value;
+ }
  readonly form=this.fb.group({
   code:['',[Validators.required,Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/)]],
   name:['',[Validators.required,Validators.pattern(/\S/),Validators.maxLength(100)]],
@@ -39,15 +63,18 @@ export class Directory {
  readonly error=signal('');
  readonly message=signal('');
  show(entry:Entry|null){
+   this.expanded.set('');
+   this.profile.reset(entry?.profile??{});
    this.form.reset({code:entry?.code??'', name:entry?.name??'',extra:entry?.extra??''});
    this.error.set('');this.message.set('');this.editing.set(entry);this.open.set(true);
    document.getElementById('record-form')?.scrollIntoView?.({block:'center'});
  }
  save(){
-   if(this.form.invalid||this.busy())return;
+   this.profile.markAllAsTouched();
+   if(this.form.invalid||this.profile.invalid||this.busy())return;
    this.busy.set(true);
    this.error.set('');
-   const body={...this.form.getRawValue(),version:this.editing()?.version};
+   const body={...this.form.getRawValue(),profile:this.profile.getRawValue(),version:this.editing()?.version};
    this.http.post('/api/directory/'+this.kind,body).subscribe({
      next:()=>{
        this.busy.set(false);this.open.set(false);

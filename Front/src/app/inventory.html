@@ -10,13 +10,14 @@
 @if(message()){<p role="status" class="success">{{message()}}</p>}
 <form class="actions" (submit)="$event.preventDefault();apply()">
 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{history?'倉庫・品目・理由・番号':'倉庫・品目'}}</mat-label><input type="search" maxlength="100" matInput [formControl]="search"></mat-form-field>
-<button mat-flat-button>検索</button><button mat-button type="button" (click)="search.reset();apply()">クリア</button></form>
+@if(!history){<label><input type="checkbox" [checked]="low()" (change)="low.set(!low());page.set(1)"> 補充対象のみ</label>}
+<button mat-flat-button>検索</button><button mat-button type="button" (click)="search.reset();low.set(false);apply()">クリア</button></form>
 @if(rows.error()){<p role="alert">読み込みに失敗しました。<button mat-button (click)="rows.reload()">再試行</button></p>}
 @else if(rows.hasValue()){
 @let list=rows.value();
 <div class="scroll" style="margin-top:18px"><table>
 <thead><tr>@if(history){<th>日時（日本時間）</th>}<th>倉庫</th><th>品目コード</th><th>品目名</th>
-@if(history){<th class="numeric">増減</th><th class="numeric">反映後</th><th>理由</th><th>関連番号</th><th>担当</th>}@else{<th class="numeric">在庫数量</th>}</tr></thead>
+@if(history){<th class="numeric">増減</th><th class="numeric">反映後</th><th>理由</th><th>関連番号</th><th>担当</th>}@else{<th class="numeric">在庫数量</th><th class="numeric">補充基準</th><th>状態</th>}</tr></thead>
 <tbody>
 @for(row of list;track row.id??row.warehouse+':'+row.item){
 <tr>@if(history){<td>{{row.posted|date:'yyyy/MM/dd HH:mm':'+0900'}}</td>}
@@ -25,7 +26,9 @@
 <td class="numeric">{{row.delta>0?'+':''}}{{row.delta|number:'1.0-3'}} {{row.unit}}</td>
 <td class="numeric">{{row.balance|number:'1.0-3'}} {{row.unit}}</td><td>{{row.reason}}</td>
 <td>{{row.job||row.reference||'—'}} @if(row.line){ / {{row.line}} }</td><td>{{row.employee}}</td>
-}@else{<td class="numeric">{{row.quantity|number:'1.0-3'}} {{row.unit}}</td>}</tr>
+}@else{<td class="numeric">{{row.quantity|number:'1.0-3'}} {{row.unit}}</td>
+<td class="numeric">{{row.threshold===null?'—':(row.threshold|number:'1.0-3')}}</td>
+<td>@if(row.threshold!==null && row.quantity<=row.threshold){<span class="tag" style="background:#ffedce;color:#804100">要補充</span> <a routerLink="/purchases">調達</a>}@else{—}</td>}</tr>
 }@empty{<tr><td colspan="9" class="empty">該当するデータはありません。</td></tr>}
 </tbody></table></div>
 <div class="pager"><span>全 {{list[0]?.total??0}} 件</span><div class="actions">

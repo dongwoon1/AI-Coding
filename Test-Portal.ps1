@@ -82,6 +82,11 @@ try {
     foreach ($kind in 'partners','departments','employees','items','warehouses') {
         $extra=if ($kind -eq 'employees') {'D01'} else {'kg'}
         $entry=@{code=$uid;name="O'Brien-$uid";extra=$extra}
+        if ($kind -eq 'partners') {
+            $entry.profile=@{email='invalid';type='both'}
+            Test-Api POST directory/partners 400 $entry
+            $entry.profile.email="example-$uid@example.org"
+        }
         $created=Test-Api POST "directory/$kind" 201 $entry
         Test-Api POST "directory/$kind" 409 $entry
         $row=Test-Api GET "directory/${kind}?q=$uid" 200
@@ -91,6 +96,8 @@ try {
         Test-Api POST "directory/$kind" 204 $entry
         Test-Api POST "directory/$kind" 409 $entry
     }
+    $revisions=Test-Api GET "directory/partners/$uid/history" 200
+    if ($revisions.Count -ne 2 -or $revisions[0].profile.email -ne "example-$uid@example.org") {throw 'Profile history mismatch'}
     $created=Test-Api POST accounts 201 @{login=$uid;employee=$uid;password=$password}
     Test-Api GET 'orders?kind=bad' 400
     Test-Api GET 'orders?kind=sale&from=2026-01-02&to=2026-01-01' 400
@@ -114,6 +121,8 @@ try {
     $order.kind='purchase'
     $order.code='B'+$uid
     $created=Test-Api POST orders 201 $order
+    $empty=Test-Api GET "orders?kind=purchase&partner=P02&q=$uid" 200
+    if ($empty) {throw 'Partner filter leaked orders'}
     $purchase=Test-Api GET "orders?kind=purchase&q=$uid" 200
     if ($purchase.code -ne $order.code) {throw 'Purchase not found'}
     $job=@{code=$uid;product='I01';quantity=1.25;due='2026-12-03';order=$uid;line=1}
@@ -149,8 +158,13 @@ try {
     Test-Api POST movements 409 $move
     $stock=Test-Api GET "inventory?q=$uid" 200
     if ($stock.quantity -ne 1.25) {throw 'Inconsistent stock'}
+    $ownItem=Test-Api GET "directory/items?q=$uid" 200
+    Test-Api POST directory/items 204 @{code=$uid;name=$uid;extra='kg';profile=@{threshold='5.5'};version=$ownItem.version}
+    $added=Test-Api POST movements 200 @{id=[guid]::NewGuid();warehouse=$uid;item=$uid;delta=5;reason='reorder test'}
+    $low=Test-Api GET "inventory?low=true&q=$uid" 200
+    if ($low.item -ne $uid -or $low.threshold -ne 5.5) {throw 'Threshold filter failed'}
     $history=Test-Api GET "movements?q=$uid" 200
-    if ($history.Count -ne 3) {throw 'Inconsistent movement history'}
+    if ($history.Count -ne 4) {throw 'Inconsistent movement history'}
     Test-Api GET 'attendance?month=2026-13' 400
     $sample=Test-Api GET 'attendance?month=2026-12&employee=E01' 200
     if (32400 -notin $sample.seconds) {throw 'Shift duration mismatch'}
@@ -161,12 +175,30 @@ try {
     $published=Test-Api POST announcements 201 @{title=$uid;body='Team announcement'}
     $messages=Test-Api GET 'announcements?page=1' 200
     if ($messages[0].code -ne $published.code -or !$messages[0].published) {throw 'Announcement not first'}
+    # Independent requests must not issue the same stock twice.
+    $handler=[System.Net.Http.HttpClientHandler]::new()
+    $handler.CookieContainer=$client.Cookies
+    $transport=[System.Net.Http.HttpClient]::new($handler)
+    try {
+        $transport.DefaultRequestHeaders.Add('X-Portal-Request','1')
+        $pending=foreach ($n in 1..2) {
+            $payload=@{id=[guid]::NewGuid();warehouse=$uid;item=$uid;delta=-4;reason='Parallel issue'} | ConvertTo-Json
+            $body=[System.Net.Http.StringContent]::new($payload,[Text.Encoding]::UTF8,'application/json')
+            $transport.PostAsync("$base/api/movements",$body)
+        }
+        $codes=@($pending | ForEach-Object { [int]$_.GetAwaiter().GetResult().StatusCode } | Sort-Object)
+        if (($codes -join ',') -ne '200,409') {throw "Concurrent movement results: $codes"}
+        $remaining=Invoke-TestSql "SELECT quantity FROM inventory WHERE warehouse='$uid' AND item='$uid'"
+        if ([decimal]$remaining -ne 1) {throw 'Concurrent stock balance mismatch'}
+        Write-Host 'Concurrent stock adjustment passed'
+    } finally { $transport.Dispose() }
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}
     if ($staff.admin) {throw 'Wrong staff role'}
     Test-Api POST directory/partners 403 @{code='NO';name='Denied'}
     Test-Api GET directory/employees 403
+    Test-Api GET "directory/partners/$uid/history" 403
     Test-Api POST orders 403 $order
     Test-Api POST movements 403 $move
     Test-Api POST production 403 $job

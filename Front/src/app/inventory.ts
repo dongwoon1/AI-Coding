@@ -10,7 +10,7 @@ import {Session} from './session';
 import {Movement} from './movement';
 
 interface Stock {
-  id?:string;item:string;name:string;location:string;warehouse:string;quantity:number;unit:string;total:number;
+  id?:string;item:string;name:string;location:string;warehouse:string;quantity:number;threshold:number|null;unit:string;total:number;
   delta:number;balance:number;posted:string;reason:string;employee:string;reference?:string;line?:number;job?:string;
 }
 
@@ -23,10 +23,11 @@ export class Inventory {
  readonly session=inject(Session);
  readonly page=signal(1);
  readonly search=new FormControl('',{nonNullable:true});
+ readonly low=signal(false);
  readonly term=signal('');
  readonly open=signal(false);
  readonly message=signal('');
- readonly rows=httpResource<Stock[]>(()=>'/api/'+(this.history?'movements':'inventory')+'?page='+this.page()+'&q='+encodeURIComponent(this.term()));
+ readonly rows=httpResource<Stock[]>(()=>'/api/'+(this.history?'movements':'inventory')+'?page='+this.page()+'&q='+encodeURIComponent(this.term())+(this.history?'':'&low='+this.low()));
  apply(){this.page.set(1);this.term.set(this.search.value.trim());this.rows.reload();}
  posted(balance:number){this.message.set('在庫を更新しました。反映後の数量：'+balance);this.open.set(false);this.apply();}
 }

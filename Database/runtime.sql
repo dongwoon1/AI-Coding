@@ -50,3 +50,14 @@ CREATE TABLE IF NOT EXISTS announcement_times (
 );
 GRANT INSERT ON announcements TO portal_app;
 GRANT SELECT,INSERT ON announcement_times TO portal_app;
+-- Append-only snapshots include optional profile fields and the signed-in editor.
+CREATE TABLE IF NOT EXISTS directory_history (
+ revision bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ kind text NOT NULL CHECK(kind IN ('partners','employees','items','warehouses','departments')),
+ code text NOT NULL, name text NOT NULL, extra text,
+ profile jsonb NOT NULL CHECK(jsonb_typeof(profile)='object'),
+ editor text NOT NULL REFERENCES employees,
+ recorded timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS directory_history_lookup ON directory_history(kind,code,revision DESC);
+GRANT SELECT, INSERT ON directory_history TO portal_app;

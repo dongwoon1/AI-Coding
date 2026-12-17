@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.ComponentModel.DataAnnotations;
 using Npgsql;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
@@ -14,7 +16,33 @@ internal static class DirectoryApi
         ["warehouses"] = new("warehouses")
     };
 
-    internal record Entry(string? Code, string? Name, string? Extra, string? Version);
+    internal record Entry(string? Code, string? Name, string? Extra, string? Version, Dictionary<string,string?>? Profile);
+
+    private static readonly Dictionary<string, string[]> ProfileFields = new()
+    {
+        ["partners"] = ["contact","phone","email","address","type"],
+        ["employees"] = ["phone","email","position"],
+        ["departments"] = ["location"],
+        ["warehouses"] = ["location","contact","phone"],
+        ["items"] = ["grade","specification","threshold"]
+    };
+
+    private static bool ValidProfile(string kind, Dictionary<string,string?>? profile)
+    {
+        if (profile == null) return true;
+        foreach (var (key, raw) in profile)
+        {
+            if (!ProfileFields[kind].Contains(key)) return false;
+            var value = raw?.Trim();
+            if (string.IsNullOrEmpty(value)) continue;
+            if (value.Length>160 || value.Any(char.IsControl)) return false;
+            if (key=="phone" && !Regex.IsMatch(value, @"\A[0-9+() -]{5,24}\z")) return false;
+            if (key=="email" && !new EmailAddressAttribute().IsValid(value)) return false;
+            if (key=="type" && value is not ("customer" or "supplier" or "both")) return false;
+            if (key=="threshold" && !Regex.IsMatch(value, @"\A[0-9]{1,12}(\.[0-9]{1,3})?\z")) return false;
+        }
+        return true;
+    }
     public static bool IsCode(string? value) =>
         value is not null && Regex.IsMatch(value, @"\A[A-Za-z0-9][A-Za-z0-9_-]{0,31}\z");
 
@@ -23,6 +51,16 @@ internal static class DirectoryApi
         api.MapGet("/directory/{kind}", List);
         api.MapPost("/directory/{kind}", Save).RequireAuthorization(p => p.RequireRole("admin"));
         api.MapGet("/choices/{kind}", Choices);
+        api.MapGet("/directory/{kind}/{code}/history", History).RequireAuthorization(p=>p.RequireRole("admin"));
+    }
+
+    private static async Task<IResult> History(string kind, string code, NpgsqlDataSource db, CancellationToken ct)
+    {
+        if (!Catalogs.ContainsKey(kind) || !IsCode(code)) return Results.BadRequest();
+        return await PortalDb.Rows(db, """
+            SELECT revision,name,extra,editor,recorded,profile FROM directory_history
+            WHERE kind=$1 AND code=$2 ORDER BY revision DESC LIMIT 30
+            """,ct,kind,code);
     }
 
     private static Task<IResult> Choices(string kind, ClaimsPrincipal user, NpgsqlDataSource db, CancellationToken ct)
@@ -46,21 +84,23 @@ internal static class DirectoryApi
         var label = kind == "employees" ? "d.name" : extra;
         var sql = $"""
             SELECT t.code,t.name,{extra} AS extra,{label} AS label,t.xmin::text AS version,
-                   count(*) OVER() AS total
+                   h.profile,h.editor,h.recorded,count(*) OVER() AS total
             FROM {catalog.Table} t {join}
-            WHERE strpos(lower(concat_ws(' ',t.code,t.name,{extra},{label})),lower($1))>0
+            LEFT JOIN LATERAL (SELECT profile,editor,recorded FROM directory_history
+               WHERE kind=$3 AND code=t.code ORDER BY revision DESC LIMIT 1) h ON true
+            WHERE strpos(lower(concat_ws(' ',t.code,t.name,{extra},{label},h.profile::text)),lower($1))>0
             ORDER BY t.code LIMIT 15 OFFSET $2
             """;
-        return await PortalDb.Rows(db, sql, ct, q?.Trim() ?? "", ((page ?? 1)-1)*15);
+        return await PortalDb.Rows(db, sql, ct, q?.Trim() ?? "", ((page ?? 1)-1)*15,kind);
     }
 
-    private static async Task<IResult> Save(string kind, Entry input, NpgsqlDataSource db, CancellationToken ct)
+    private static async Task<IResult> Save(string kind, Entry input, ClaimsPrincipal user, NpgsqlDataSource db, CancellationToken ct)
     {
         if (!Catalogs.TryGetValue(kind, out var catalog)) return Results.NotFound();
         var code = input.Code?.Trim();
         var name = input.Name?.Trim();
         var extra = input.Extra?.Trim();
-        if (!IsCode(code) || string.IsNullOrWhiteSpace(name) || name.Length > 100 || name.Any(char.IsControl) ||
+        if (!ValidProfile(kind,input.Profile) || !IsCode(code) || string.IsNullOrWhiteSpace(name) || name.Length > 100 || name.Any(char.IsControl) ||
             (catalog.Extra != null && (string.IsNullOrWhiteSpace(extra) || extra.Length > 32 || extra.Any(char.IsControl))) ||
             (input.Version != null && !uint.TryParse(input.Version, out _)))
             return Results.BadRequest();
@@ -72,12 +112,30 @@ internal static class DirectoryApi
         var sql = input.Version == null
             ? $"INSERT INTO {catalog.Table}(code,name{column}) VALUES($1,$2{parameter})"
             : $"UPDATE {catalog.Table} SET name=$2{assign} WHERE code=$1 AND xmin::text={version}";
-        await using var cmd = db.CreateCommand(sql);
+        // Historical quantities keep their original unit.
+        if (kind=="items" && input.Version!=null) sql+=" AND unit=$3";
+        await using var conn=await db.OpenConnectionAsync(ct);
+        await using var tx=await conn.BeginTransactionAsync(ct);
+        await using var cmd=new NpgsqlCommand(sql,conn,tx);
         cmd.Parameters.AddWithValue(code!);
         cmd.Parameters.AddWithValue(name);
         if (catalog.Extra != null) cmd.Parameters.AddWithValue(extra!);
         if (input.Version != null) cmd.Parameters.AddWithValue(input.Version);
         if (await cmd.ExecuteNonQueryAsync(ct) != 1) return Results.Conflict();
+        await using var snapshot=new NpgsqlCommand("""
+            INSERT INTO directory_history(kind,code,name,extra,profile,editor)
+            VALUES($1,$2,$3,$4,$5::jsonb,$6)
+            """,conn,tx);
+        snapshot.Parameters.AddWithValue(kind);
+        snapshot.Parameters.AddWithValue(code!);
+        snapshot.Parameters.AddWithValue(name);
+        snapshot.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Text,catalog.Extra==null ? DBNull.Value : extra!);
+        var profile = input.Profile?.Where(p=>!string.IsNullOrWhiteSpace(p.Value))
+            .ToDictionary(p=>p.Key,p=>p.Value!.Trim());
+        snapshot.Parameters.AddWithValue(JsonSerializer.Serialize(profile ?? []));
+        snapshot.Parameters.AddWithValue(user.FindFirstValue("employee")!);
+        await snapshot.ExecuteNonQueryAsync(ct);
+        await tx.CommitAsync(ct);
         return input.Version == null ? Results.Created($"/api/directory/{kind}", new { code }) : Results.NoContent();
     }
 }

@@ -13,10 +13,10 @@ internal static class Orders
         api.MapPost("/orders", Create).RequireAuthorization(p=>p.RequireRole("admin"));
     }
 
-    private static async Task<IResult> List(string kind, string? status, string? q, int? page, DateOnly? from, DateOnly? to,
+    private static async Task<IResult> List(string kind, string? partner, string? status, string? q, int? page, DateOnly? from, DateOnly? to,
         NpgsqlDataSource db, CancellationToken ct)
     {
-        if (status is not (null or "all" or "open" or "done") || kind is not ("sale" or "purchase") || q?.Length > 100 ||
+        if ((!string.IsNullOrEmpty(partner) && !DirectoryApi.IsCode(partner)) || status is not (null or "all" or "open" or "done") || kind is not ("sale" or "purchase") || q?.Length > 100 ||
             page is < 1 or > 1000000 || from > to) return Results.BadRequest();
         return await PortalDb.Rows(db, """
             SELECT o.code,o.kind,o.ordered_on AS date,p.name AS partner,e.name AS owner,
@@ -28,12 +28,12 @@ internal static class Orders
                 WHERE order_code IS NOT NULL GROUP BY order_code,line_no) m
                 ON m.order_code=l.order_code AND m.line_no=l.line_no
             WHERE o.kind=$1 AND strpos(lower(concat_ws(' ',o.code,p.name,e.name)),lower($2))>0
-              AND o.ordered_on BETWEEN $3 AND $4
+              AND ($7='' OR o.partner=$7) AND o.ordered_on BETWEEN $3 AND $4
             GROUP BY o.code,p.name,e.name
             HAVING $6='all' OR bool_and(l.quantity=coalesce(m.moved,0))=($6='done')
             ORDER BY o.ordered_on DESC,o.code DESC LIMIT 15 OFFSET $5
             """, ct, kind, q?.Trim() ?? "", from ?? new DateOnly(1,1,2),
-            to ?? new DateOnly(9999,12,31), ((page??1)-1)*15, status??"all");
+            to ?? new DateOnly(9999,12,31), ((page??1)-1)*15, status??"all",partner??"");
     }
 
     private static async Task<IResult> Details(string code, NpgsqlDataSource db, CancellationToken ct)

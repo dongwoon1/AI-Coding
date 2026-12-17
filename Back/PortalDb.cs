@@ -33,7 +33,9 @@ internal static class PortalDb
         {
             var row = new Dictionary<string, object?>();
             for (var i = 0; i < reader.FieldCount; i++)
-                row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                row[reader.GetName(i)] = reader.IsDBNull(i) ? null :
+                    reader.GetDataTypeName(i)=="jsonb" ? reader.GetFieldValue<System.Text.Json.JsonElement>(i) :
+                    reader.GetValue(i);
             rows.Add(row);
         }
         return Results.Ok(rows);
