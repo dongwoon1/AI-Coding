@@ -7,5 +7,6 @@ export const routes: Routes = [
  ...['orders','purchases'].map(path=>({path,loadComponent:()=>import('./orders').then(m=>m.OrdersPage)})),
  {path:'production',loadComponent:()=>import('./production').then(m=>m.Production)},
  ...['inventory','movements'].map(path=>({path,loadComponent:()=>import('./inventory').then(m=>m.Inventory)})),
+ {path:'attendance',loadComponent:()=>import('./attendance').then(m=>m.Attendance)},
  {path:'**',redirectTo:''}
 ];

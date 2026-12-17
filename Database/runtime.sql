@@ -40,3 +40,6 @@ CREATE INDEX IF NOT EXISTS stock_line_idx ON stock_movements(order_code,line_no)
 GRANT SELECT,INSERT ON stock_movements TO portal_app;
 GRANT INSERT,UPDATE(quantity) ON inventory TO portal_app;
 GRANT INSERT ON production_jobs TO portal_app;
+-- A person may only have one active shift, even under simultaneous requests.
+CREATE UNIQUE INDEX IF NOT EXISTS attendance_open_shift ON attendance(employee) WHERE ended_at IS NULL;
+GRANT INSERT,UPDATE(ended_at) ON attendance TO portal_app;

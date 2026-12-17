@@ -148,6 +148,10 @@ try {
     if ($stock.quantity -ne 1.25) {throw 'Inconsistent stock'}
     $history=Test-Api GET "movements?q=$uid" 200
     if ($history.Count -ne 3) {throw 'Inconsistent movement history'}
+    Test-Api GET 'attendance?month=2026-13' 400
+    $sample=Test-Api GET 'attendance?month=2026-12&employee=E01' 200
+    if (32400 -notin $sample.seconds) {throw 'Shift duration mismatch'}
+    $null=Test-Api GET 'attendance?month=2026-12&employee=E02' 200
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}
@@ -157,6 +161,20 @@ try {
     Test-Api POST orders 403 $order
     Test-Api POST movements 403 $move
     Test-Api POST production 403 $job
+    Test-Api GET 'attendance?month=2026-12&employee=E01' 403
+    $active=Test-Api GET 'attendance/current' 200
+    if ($active) {$null=Test-Api POST attendance/end 200 @{}}
+    Test-Api POST attendance/end 409 @{}
+    $start=Test-Api POST attendance/start 200 @{employee='E01'}
+    Test-Api POST attendance/start 409 @{}
+    $active=Test-Api GET 'attendance/current' 200
+    if ($start.stamp -ne $active.started) {throw 'Punch mismatch'}
+    $end=Test-Api POST attendance/end 200 @{}
+    if ($end.stamp -le $start.stamp) {throw 'Invalid end time'}
+    Test-Api POST attendance/end 409 @{}
+    $month=([datetime]$start.stamp).ToUniversalTime().AddHours(9).ToString('yyyy-MM')
+    $records=Test-Api GET "attendance?month=$month" 200
+    if ('E01' -in $records.employee -or 'E02' -notin $records.employee) {throw 'Attendance isolation failed'}
     Test-Api GET accounts 403
     Test-Api PUT accounts/demo01/enabled 403 @{enabled=$false}
     Test-Api PUT password 204 @{current=$password; password=($password+'!')}
