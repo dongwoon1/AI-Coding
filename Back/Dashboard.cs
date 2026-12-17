@@ -14,6 +14,7 @@ internal static class Dashboard
                     WHERE order_code IS NOT NULL GROUP BY order_code,line_no) m
                     ON m.order_code=l.order_code AND m.line_no=l.line_no
                 WHERE l.quantity>coalesce(m.moved,0)
+                  AND NOT EXISTS(SELECT FROM order_cancellations WHERE order_code=o.code)
             ), jobs AS (
                 SELECT due_on FROM production_jobs j
                 WHERE NOT EXISTS(SELECT FROM stock_movements m WHERE m.job=j.code)

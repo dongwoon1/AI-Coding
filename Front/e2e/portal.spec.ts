@@ -118,3 +118,21 @@ test('staff cannot administer users or submit business changes',async({page})=>{
  await expect(page.locator('table')).toBeVisible();
  await expect(button(page,'＋ 新規登録')).toHaveCount(0);
 });
+test('cancel an untouched purchase while retaining its details', async({page})=>{
+ page.on('dialog',dialog=>dialog.accept());
+ await login(page);
+ await page.goto('/purchases');
+ await button(page,'＋ 発注登録').click();
+ await field(page,'code').fill('B'+code);
+ await field(page,'partner').selectOption('P02');
+ await field(page,'item').selectOption('I02');
+ await field(page,'quantity').fill('10');
+ await field(page,'unitPrice').fill('180');
+ await button(page,'登録する').click();
+ await button(page,'発注を取り消す').click();
+ await page.getByRole('textbox',{name:'取消理由'}).fill('見積条件変更');
+ await button(page,'取消を確定').click();
+ await expect(page.locator('td.detail')).toContainText('見積条件変更');
+ await expect(page.locator('td.detail')).toContainText('1,800');
+ await expect(button(page,'入荷')).toHaveCount(0);
+});

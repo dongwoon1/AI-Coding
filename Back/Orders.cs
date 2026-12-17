@@ -10,16 +10,51 @@ internal static class Orders
     {
         api.MapGet("/orders", List);
         api.MapGet("/orders/{code}", Details);
+        api.MapPost("/orders/{code}/cancel", Cancel).RequireAuthorization(p=>p.RequireRole("admin"));
         api.MapPost("/orders", Create).RequireAuthorization(p=>p.RequireRole("admin"));
+    }
+
+    internal record Cancellation(string? Reason);
+    private static async Task<IResult> Cancel(string code, Cancellation input, ClaimsPrincipal user,
+        NpgsqlDataSource db, CancellationToken ct)
+    {
+        if (!DirectoryApi.IsCode(code) || string.IsNullOrWhiteSpace(input.Reason) ||
+            input.Reason.Length>240 || input.Reason.Any(char.IsControl))
+            return Results.BadRequest();
+        await using var conn=await db.OpenConnectionAsync(ct);
+        await using var tx=await conn.BeginTransactionAsync(ct);
+        await LockOrder(conn,tx,code,ct);
+        await using var cmd=new NpgsqlCommand("""
+            INSERT INTO order_cancellations(order_code,reason,employee)
+            SELECT code,$2,$3 FROM orders o WHERE o.code=$1
+              AND NOT EXISTS(SELECT FROM stock_movements WHERE order_code=o.code)
+              AND NOT EXISTS(SELECT FROM production_jobs WHERE order_code=o.code)
+            ON CONFLICT DO NOTHING
+            """,conn,tx);
+        cmd.Parameters.AddWithValue(code);
+        cmd.Parameters.AddWithValue(input.Reason.Trim());
+        cmd.Parameters.AddWithValue(user.FindFirstValue("employee")!);
+        if (await cmd.ExecuteNonQueryAsync(ct)!=1) return Results.Conflict();
+        await tx.CommitAsync(ct);
+        return Results.NoContent();
+    }
+
+    // All order state transitions acquire this transaction-scoped lock before checking eligibility.
+    internal static async Task LockOrder(NpgsqlConnection conn,NpgsqlTransaction tx,string code,CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtext($1),-1)",conn,tx);
+        cmd.Parameters.AddWithValue(code);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     private static async Task<IResult> List(string kind, string? partner, string? status, string? q, int? page, DateOnly? from, DateOnly? to,
         NpgsqlDataSource db, CancellationToken ct)
     {
-        if ((!string.IsNullOrEmpty(partner) && !DirectoryApi.IsCode(partner)) || status is not (null or "all" or "open" or "done") || kind is not ("sale" or "purchase") || q?.Length > 100 ||
+        if ((!string.IsNullOrEmpty(partner) && !DirectoryApi.IsCode(partner)) || status is not (null or "all" or "open" or "done" or "cancelled") || kind is not ("sale" or "purchase") || q?.Length > 100 ||
             page is < 1 or > 1000000 || from > to) return Results.BadRequest();
         return await PortalDb.Rows(db, """
             SELECT o.code,o.kind,o.ordered_on AS date,p.name AS partner,e.name AS owner,
+                c.cancelled_at AS cancelled,c.employee AS editor,c.reason,
                 count(*) AS lines,sum(l.quantity*l.unit_price) AS amount,
                 bool_and(l.quantity=coalesce(m.moved,0)) AS done,count(*) OVER() AS total
             FROM orders o JOIN partners p ON p.code=o.partner JOIN employees e ON e.code=o.owner_code
@@ -27,10 +62,12 @@ internal static class Orders
             LEFT JOIN (SELECT order_code,line_no,sum(abs(delta)) AS moved FROM stock_movements
                 WHERE order_code IS NOT NULL GROUP BY order_code,line_no) m
                 ON m.order_code=l.order_code AND m.line_no=l.line_no
+            LEFT JOIN order_cancellations c ON c.order_code=o.code
             WHERE o.kind=$1 AND strpos(lower(concat_ws(' ',o.code,p.name,e.name)),lower($2))>0
               AND ($7='' OR o.partner=$7) AND o.ordered_on BETWEEN $3 AND $4
-            GROUP BY o.code,p.name,e.name
-            HAVING $6='all' OR bool_and(l.quantity=coalesce(m.moved,0))=($6='done')
+            GROUP BY o.code,p.name,e.name,c.order_code
+            HAVING $6='all' OR ($6='cancelled' AND c.order_code IS NOT NULL)
+              OR ($6 IN ('open','done') AND c.order_code IS NULL AND bool_and(l.quantity=coalesce(m.moved,0))=($6='done'))
             ORDER BY o.ordered_on DESC,o.code DESC LIMIT 15 OFFSET $5
             """, ct, kind, q?.Trim() ?? "", from ?? new DateOnly(1,1,2),
             to ?? new DateOnly(9999,12,31), ((page??1)-1)*15, status??"all",partner??"");

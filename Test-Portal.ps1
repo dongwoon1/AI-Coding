@@ -209,6 +209,24 @@ try {
         if ([decimal]$remaining -ne 1) {throw 'Concurrent stock balance mismatch'}
         Write-Host 'Concurrent stock adjustment passed'
     } finally { $transport.Dispose() }
+    Test-Api POST "orders/$uid/cancel" 409 @{reason='Has stock activity'}
+    $order.kind='sale'
+    $cancelCode='C'+$uid
+    $order.code=$cancelCode
+    $created=Test-Api POST orders 201 $order
+    Test-Api POST "orders/$cancelCode/cancel" 400 @{reason=''}
+    Test-Api POST "orders/$cancelCode/cancel" 204 @{reason='Test'}
+    Test-Api POST "orders/$cancelCode/cancel" 409 @{reason='Test again'}
+    $cancelled=Test-Api GET "orders?kind=sale&status=cancelled&q=$cancelCode" 200
+    if (!$cancelled.cancelled -or $cancelled.reason -ne 'Test') {throw 'Cancelled order missing'}
+    $none=Test-Api GET "orders?kind=sale&status=open&q=$cancelCode" 200
+    if ($none) {throw 'Cancelled order is open'}
+    $job.order=$cancelCode
+    Test-Api POST production 409 $job
+    $move.order=$cancelCode
+    $move.id=[guid]::NewGuid()
+    $move.delta=-1
+    Test-Api POST movements 409 $move
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}
@@ -217,6 +235,7 @@ try {
     Test-Api GET directory/employees 403
     Test-Api GET "directory/partners/$uid/history" 403
     Test-Api POST orders 403 $order
+    Test-Api POST "orders/$uid/cancel" 403 @{reason="Blocked"}
     Test-Api POST movements 403 $move
     Test-Api POST production 403 $job
     Test-Api POST $path 403 $check
@@ -244,6 +263,17 @@ try {
     if (Test-Api GET session 200) {throw 'Revoked cookie accepted'}
     if ($Browser) {
         if (!(Test-Path "$env:ASPNETCORE_WEBROOT/index.html")) {throw 'Build Angular before browser tests'}
+        # Start the browser suite with fresh rate-limit counters and the same isolated data.
+        $api.Kill()
+        $api.WaitForExit()
+        $api=Start-Process Back/bin/Debug/net10.0/Portal.exe -ArgumentList '--urls',$base -WindowStyle Hidden -PassThru
+        $ready=$false
+        for ($i=0; $i -lt 25; $i++) {
+            if ($api.HasExited) {throw 'Browser server failed to start'}
+            try { $null=Invoke-RestMethod "$base/api/modules" -TimeoutSec 3; $ready=$true; break }
+            catch { Start-Sleep -Milliseconds 400 }
+        }
+        if (!$ready) {throw 'Browser server did not start'}
         $env:ConnectionStrings__Provision=$null
         $env:ConnectionStrings__Portal=$null
         $env:PGPASSFILE=$null

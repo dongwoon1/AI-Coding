@@ -33,17 +33,18 @@ internal static class Production
 
         await using var conn = await db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
-        if (input.Order != null)
+        if (input.Order != null && input.Line is int line)
         {
-            await Stock.LockLine(conn,tx,input.Order,input.Line!.Value,ct);
+            await Orders.LockOrder(conn,tx,input.Order,ct);
             await using var check = new NpgsqlCommand("""
                 SELECT 1 FROM order_lines l JOIN orders o ON o.code=l.order_code
-                WHERE l.order_code=$1 AND l.line_no=$2 AND l.item=$3 AND o.kind='sale' AND o.ordered_on<=$4
+                WHERE NOT EXISTS(SELECT FROM order_cancellations WHERE order_code=o.code)
+                  AND l.order_code=$1 AND l.line_no=$2 AND l.item=$3 AND o.kind='sale' AND o.ordered_on<=$4
                   AND l.quantity>=$5+coalesce((SELECT sum(quantity) FROM production_jobs
                       WHERE order_code=$1 AND line_no=$2),0)
                 """,conn,tx);
             check.Parameters.AddWithValue(input.Order);
-            check.Parameters.AddWithValue(input.Line.Value);
+            check.Parameters.AddWithValue(line);
             check.Parameters.AddWithValue(input.Product!);
             check.Parameters.AddWithValue(input.Due.Value);
             check.Parameters.AddWithValue(input.Quantity);

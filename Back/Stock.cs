@@ -44,15 +44,6 @@ internal static class Stock
             : await PortalDb.Rows(db,inventory,ct,q?.Trim()??"",offset,low);
     }
 
-    // Serialize competing receipts/shipments for one line without granting UPDATE on orders.
-    internal static async Task LockLine(NpgsqlConnection conn, NpgsqlTransaction tx, string code, int line, CancellationToken ct)
-    {
-        await using var cmd = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtext($1),$2)", conn, tx);
-        cmd.Parameters.AddWithValue(code);
-        cmd.Parameters.AddWithValue(line);
-        await cmd.ExecuteNonQueryAsync(ct);
-    }
-
     private static async Task<IResult> Post(Movement input, ClaimsPrincipal user, NpgsqlDataSource db, CancellationToken ct)
     {
         if (input.Id == Guid.Empty || !DirectoryApi.IsCode(input.Item) || !DirectoryApi.IsCode(input.Warehouse)
@@ -65,17 +56,18 @@ internal static class Stock
 
         await using var conn = await db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
-        if (input.Order != null)
+        if (input.Order != null && input.Line is int line)
         {
-            await LockLine(conn, tx, input.Order, input.Line!.Value, ct);
+            await Orders.LockOrder(conn,tx,input.Order,ct);
             await using var check = new NpgsqlCommand("""
                 SELECT 1 FROM orders o JOIN order_lines l ON l.order_code=o.code
-                WHERE o.code=$1 AND l.line_no=$2 AND l.item=$3 AND (o.kind='purchase')=($4>0)
+                WHERE o.code=$1 AND NOT EXISTS(SELECT FROM order_cancellations WHERE order_code=o.code)
+                  AND l.line_no=$2 AND l.item=$3 AND (o.kind='purchase')=($4>0)
                 AND l.quantity>=abs($4)+coalesce((SELECT sum(abs(delta)) FROM stock_movements
                   WHERE order_code=$1 AND line_no=$2),0)
                 """,conn,tx);
             check.Parameters.AddWithValue(input.Order);
-            check.Parameters.AddWithValue(input.Line.Value);
+            check.Parameters.AddWithValue(line);
             check.Parameters.AddWithValue(input.Item!);
             check.Parameters.AddWithValue(input.Delta);
             if (await check.ExecuteScalarAsync(ct) is null) return Results.Conflict();

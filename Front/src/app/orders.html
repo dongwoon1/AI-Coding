@@ -46,7 +46,7 @@
  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>番号・取引先・担当者</mat-label><input matInput type="search" formControlName="q" maxlength="100"></mat-form-field>
  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{label}}日（開始）</mat-label><input matInput type="date" formControlName="from"></mat-form-field>
  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{label}}日（終了）</mat-label><input matInput type="date" formControlName="to"></mat-form-field>
- <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>状態</mat-label><select matNativeControl formControlName="status"><option value="all">すべて</option><option value="open">未完了</option><option value="done">完了</option></select></mat-form-field>
+ <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>状態</mat-label><select matNativeControl formControlName="status"><option value="all">すべて</option><option value="open">未完了</option><option value="done">完了</option><option value="cancelled">取消済み</option></select></mat-form-field>
  <div class="actions"><button mat-flat-button>検索</button><button type="button" mat-button (click)="filters.reset();apply()">クリア</button></div>
 </form>
 @if(filters.value.from && filters.value.to && filters.value.from>filters.value.to){<p role="alert">開始日は終了日以前にしてください。</p>}
@@ -54,24 +54,41 @@
 @else if(orders.hasValue()){
 @let rows=orders.value();
 <div class="scroll"><table>
-<thead><tr><th>{{label}}番号</th><th>{{label}}日</th><th>取引先</th><th>担当者</th><th class="numeric">明細数</th><th class="numeric">合計金額（円）</th><th>詳細</th></tr></thead>
+<thead><tr><th>{{label}}番号</th><th>{{label}}日</th><th>取引先</th><th>担当者</th><th class="numeric">明細数</th><th class="numeric">合計金額（円）</th><th class="no-print">詳細</th></tr></thead>
 <tbody>
 @for(row of rows;track row.code){
-<tr><td>{{row.code}} <span class="tag" [class.idle]="!row.done">{{row.done?'完了':'未完了'}}</span></td><td>{{row.date}}</td><td>{{row.partner}}</td><td>{{row.owner}}</td><td class="numeric">{{row.lines}}</td><td class="numeric">{{row.amount|number:'1.0-5'}}</td>
-<td><button mat-button [attr.aria-expanded]="selected()===row.code" (click)="selected.set(selected()===row.code?'':row.code)">{{selected()===row.code?'閉じる':'明細'}}</button></td></tr>
+<tr [class.exclude]="selected()!==row.code"><td>{{row.code}} <span class="tag" [class.idle]="!row.done">{{row.cancelled?'取消済み':row.done?'完了':'未完了'}}</span></td><td>{{row.date}}</td><td>{{row.partner}}</td><td>{{row.owner}}</td><td class="numeric">{{row.lines}}</td><td class="numeric">{{row.amount|number:'1.0-5'}}</td>
+<td class="no-print"><button mat-button [attr.aria-expanded]="selected()===row.code" (click)="selected.set(selected()===row.code?'':row.code);cancellation.set('')">{{selected()===row.code?'閉じる':'明細'}}</button></td></tr>
 @if(selected()===row.code){
 <tr><td colspan="7" class="detail">
 @if(details.error()){<p role="alert">明細を取得できません。</p>}
 @else if(details.hasValue()){
-<table><thead><tr><th>行</th><th>品目</th><th class="numeric">数量</th><th class="numeric">単価（円）</th><th class="numeric">金額（円）</th><th>未{{purchase?'入荷':'出荷'}}</th><th>操作</th></tr></thead>
+<table><thead><tr><th>行</th><th>品目</th><th class="numeric">数量</th><th class="numeric">単価（円）</th><th class="numeric">金額（円）</th><th>未{{purchase?'入荷':'出荷'}}</th><th class="no-print">操作</th></tr></thead>
 <tbody>@for(line of details.value();track line.line){
 <tr><td>{{line.line}}</td><td>{{line.name}} ({{line.item}})</td><td class="numeric">{{line.quantity|number:'1.0-3'}} {{line.unit}}</td>
-<td class="numeric">{{line.price|number:'1.0-2'}}</td><td class="numeric">{{line.amount|number:'1.0-5'}}</td><td>{{line.remaining|number:'1.0-3'}} {{line.unit}}</td>
-<td>@if(session.profile.value()?.admin){
+<td class="numeric">{{line.price|number:'1.0-2'}}</td><td class="numeric">{{line.amount|number:'1.0-5'}}</td><td>{{row.cancelled?'—':(line.remaining|number:'1.0-3')+' '+line.unit}}</td>
+<td class="no-print">@if(session.profile.value()?.admin && !row.cancelled){
 @if(line.remaining>0){<button mat-button (click)="move(row.code,line)" [disabled]="open()||!!movement()">{{purchase?'入荷':'出荷'}}</button>}
 @if(!purchase && line.unplanned>0){<a mat-button routerLink="/production" [queryParams]="{order:row.code,line:line.line,item:line.item,quantity:line.unplanned}">製造指示</a>}
 }</td></tr>
 }</tbody></table>
+@if(row.cancelled){
+<p>取消済み · {{row.cancelled|date:'yyyy/MM/dd HH:mm':'+0900'}} · {{row.editor}} ／ {{row.reason}}</p>
+}
+<div class="actions" style="margin-top:12px">
+<button mat-stroked-button (click)="print()">明細を印刷</button>
+@if(session.profile.value()?.admin && !row.cancelled && !row.done){
+<button mat-button (click)="beginCancel(row.code)" [disabled]="open()||!!movement()||busy()">{{label}}を取り消す</button>
+}
+</div>
+@if(cancellation()===row.code){
+<div class="panel no-print"><strong>取消確認 · {{row.code}}</strong><p>製造指示・入出庫のない伝票のみ取り消せます。元の記録は残ります。</p>
+<mat-form-field appearance="outline" style="width:100%"><mat-label>取消理由</mat-label><input matInput [formControl]="cancelReason" maxlength="240"></mat-form-field>
+@if(cancelError()){<p role="alert">{{cancelError()}}</p>}
+<button mat-flat-button (click)="cancelOrder(row.code)" [disabled]="cancelReason.invalid||busy()">取消を確定</button>
+<button mat-button (click)="cancellation.set('')" [disabled]="busy()">戻る</button>
+</div>
+}
 }@else{読み込み中…}
 </td></tr>}
 }@empty{<tr><td colspan="7" class="empty">該当するデータはありません。</td></tr>}

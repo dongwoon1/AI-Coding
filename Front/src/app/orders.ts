@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { DatePipe,DecimalPipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -9,15 +9,16 @@ import { MatInputModule } from '@angular/material/input';
 import { Session } from './session';
 import type { Choice } from './directory';
 
-interface Order { done:boolean; code:string;date:string;partner:string;owner:string;amount:number;lines:number;total:number }
+interface Order { done:boolean;cancelled:string|null;editor:string|null;reason:string|null; code:string;date:string;partner:string;owner:string;amount:number;lines:number;total:number }
 interface Detail { line:number;item:string;name:string;quantity:number;price:number;amount:number;unit:string; remaining:number; unplanned:number }
 import {tokyoDate} from './dates';
 import {Movement,Source} from './movement';
 
 @Component({
- imports:[Movement,ReactiveFormsModule,DecimalPipe,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
+ imports:[DatePipe,Movement,ReactiveFormsModule,DecimalPipe,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
  templateUrl:'./orders.html',
  styles:[`
+  @media print { .actions,.pager,.toolbar,button,.back,.success,.no-print,tr.exclude{display:none!important} .scroll{overflow:visible;border:none} table{white-space:normal;font-size:10pt} th,td{padding:8px} }
    .row{display:grid;grid-template-columns:2fr 1fr 1fr auto;align-items:start;gap:10px}
    .row mat-form-field{min-width:0;width:100%}
    .detail{white-space:normal;background:#f5fafb;padding:20px}
@@ -41,6 +42,9 @@ export class OrdersPage {
  readonly filters=this.fb.group({q:'',partner:'',status:'all',from:'',to:''});
  readonly query=signal('');
  readonly page=signal(1);
+ readonly cancellation=signal('');
+ readonly cancelReason=this.fb.control('',[Validators.required,Validators.pattern(/\S/),Validators.maxLength(240)]);
+ readonly cancelError=signal('');
  readonly selected=signal('');
  readonly open=signal(false);
  readonly busy=signal(false);
@@ -68,12 +72,23 @@ export class OrdersPage {
      unitPrice:[0,[Validators.required,Validators.min(0),Validators.max(9999999999999.99),Validators.pattern(/^\d+(\.\d{1,2})?$/)]]
    });
  }
+ print(){window.print();}
+ beginCancel(code:string){this.cancelError.set('');this.cancelReason.reset();this.cancellation.set(code);}
+ cancelOrder(code:string){
+    if(this.cancelReason.invalid||this.busy()||this.cancellation()!==code)return;
+    if(!confirm(this.label+'番号 '+code+' を取り消しますか？この操作は元に戻せません。'))return;
+    this.busy.set(true);this.cancelError.set('');
+    this.http.post('/api/orders/'+encodeURIComponent(code)+'/cancel',{reason:this.cancelReason.value}).subscribe({
+       next:()=>{this.busy.set(false);this.cancellation.set('');this.message.set(code+' を取り消しました。');this.orders.reload();},
+       error:()=>{this.busy.set(false);this.cancelError.set('取り消せません。製造指示・入出庫・取消済みの有無をご確認ください。');}
+    });
+ }
  addLine(){if(this.form.controls.lines.length<100)this.form.controls.lines.push(this.line());}
  removeLine(index:number){if(this.form.controls.lines.length>1)this.form.controls.lines.removeAt(index);}
  apply(){
    const {q,from,to,status,partner}=this.filters.getRawValue();
    if(from && to && from>to)return;
-   this.page.set(1);this.selected.set('');
+   this.page.set(1);this.selected.set('');this.cancellation.set('');
    this.query.set('&partner='+encodeURIComponent(partner)+'&status='+status+'&q='+encodeURIComponent(q.trim())+(from?'&from='+from:'')+(to?'&to='+to:''));
    this.orders.reload();
  }

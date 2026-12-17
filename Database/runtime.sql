@@ -73,3 +73,11 @@ CREATE TABLE IF NOT EXISTS inspections (
 );
 CREATE INDEX IF NOT EXISTS inspections_job ON inspections(job,id DESC);
 GRANT SELECT,INSERT ON inspections TO portal_app;
+-- Cancellation preserves the original order and its lines.
+CREATE TABLE IF NOT EXISTS order_cancellations (
+ order_code text PRIMARY KEY REFERENCES orders,
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 240),
+ employee text NOT NULL REFERENCES employees,
+ cancelled_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+GRANT SELECT, INSERT ON order_cancellations TO portal_app;
