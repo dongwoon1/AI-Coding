@@ -36,3 +36,16 @@ if ($LASTEXITCODE -ne 0) {
 $conn = @('-X','-w','-h','127.0.0.1','-p','55432','-U','portal_owner','-v','ON_ERROR_STOP=1')
 Invoke-PgTool psql ($conn + @('-d','postgres','-f',"$PSScriptRoot\create.sql"))
 Invoke-PgTool psql ($conn + @('-d','company_portal','-1','-f',"$PSScriptRoot\schema.sql",'-f',"$PSScriptRoot\seed.sql"))
+
+# Keep the runtime credential separate from the bootstrap credential.
+$runtime = Join-Path $root 'runtime.conf'
+if (!(Test-Path $runtime)) {
+    $random = New-Object byte[] 32
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($random)
+    $secret = [Convert]::ToBase64String($random)
+    Set-Content $runtime "127.0.0.1:55432:company_portal:portal_app:$secret" -Encoding Ascii
+}
+$env:PORTAL_DB_KEY = (Get-Content $runtime -Raw).Trim().Split(':')[-1]
+try {
+    Invoke-PgTool psql ($conn + @('-d','company_portal','-1','-f',"$PSScriptRoot\runtime.sql"))
+} finally { $env:PORTAL_DB_KEY = $null }
