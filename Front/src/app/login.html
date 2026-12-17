@@ -1,0 +1,22 @@
+<div class="signin">
+    <div class="intro">
+      <small>STEEL OPERATIONS</small>
+      <h1>社内ポータル</h1>
+      <p>受発注・生産・人事の業務をひとつの場所で。</p>
+      <svg viewBox="0 0 460 180" aria-hidden="true">
+        <defs><pattern id="lines" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0H12V12" fill="none" stroke="#ffffff" opacity=".13"/></pattern></defs>
+        <path fill="url(#lines)" d="M0 0H460V180H0Z"/>
+        <g stroke="#83e3d3" stroke-width="1.5" fill="#113355">
+          <path d="M16 155V84L86 50V84L156 50V84L226 50V155ZM226 155V104H428V155ZM270 104V29H290V104M315 104V8H335V104M360 104V53H380V104"/>
+          <path d="M0 155H460M24 106H210M24 118H210M24 130H210M244 155V121H309V155M329 155V121H401V155M270 42H290M315 23H335M360 66H380"/>
+        </g>
+      </svg>
+    </div>
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <h2>ログイン</h2>
+      @if(error()){<p role="alert">{{error()}}</p>}
+      <mat-form-field appearance="outline"><mat-label>ログインID</mat-label><input matInput formControlName="login" autocomplete="username" maxlength="64"><mat-error>IDを入力してください。</mat-error></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>パスワード</mat-label><input matInput type="password" formControlName="password" autocomplete="current-password" maxlength="128"><mat-error>パスワードを入力してください。</mat-error></mat-form-field>
+      <button mat-flat-button [disabled]="busy()">{{busy()?'確認中…':'ログイン'}}</button>
+    </form>
+  </div>

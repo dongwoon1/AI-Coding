@@ -7,14 +7,7 @@ header{background:#102c49;color:white;padding:14px 6%;justify-content:space-betw
 main,.alert{width:90%;max-width:1200px;margin:32px auto}
 .alert,.loading{text-align:center;padding:14px;background:#fff}
 .alert{color:#a32222}
-.signin{display:grid;grid-template-columns:1.25fr 1fr;background:white;max-width:960px;width:90%;margin:10vh auto;border-radius:20px;overflow:hidden;box-shadow:0 18px 50px #153d6617}
-.intro,form{padding:clamp(25px,5vw,56px)}
-.intro{background:linear-gradient(145deg,#123c62,#0c233d);color:white}
-small{color:#79e6d0;font-weight:bold;letter-spacing:.16em}
-h1{font-size:clamp(26px,4vw,38px);margin:20px 0 4px}
-.intro p{color:#d5e7f9;line-height:1.8}
-.intro svg{display:block;margin-top:52px;width:100%}
-form{display:flex;flex-direction:column;justify-content:center;gap:12px}
-h2{margin:0 0 20px}
-form button{height:46px}
-@media(max-width:740px){.signin{grid-template-columns:1fr;margin:5vh auto}.intro svg{display:none}.intro p{margin-bottom:0}header{gap:10px}.account{margin-left:auto}}
+.account .lookup{background:#21435f;border-color:#44657d}
+.account a{overflow-wrap:anywhere}
+kbd{border:1px solid #ffffff66;padding:1px 5px;border-radius:4px;margin-left:4px}
+@media(max-width:740px){.account{flex-wrap:wrap;gap:9px;font-size:12px;width:100%;justify-content:space-between}.account button{padding:7px 9px}.account a{max-width:38%}kbd{display:none}}

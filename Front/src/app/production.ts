@@ -1,3 +1,4 @@
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {InspectionPanel} from './inspection';
 import {Component,inject,signal} from '@angular/core';
 import {DatePipe,DecimalPipe} from '@angular/common';
@@ -47,13 +48,15 @@ export class Production {
    due:[this.today,Validators.required],order:['',this.codeRule],line:this.fb.control<number|null>(null,Validators.min(1))
  });
  constructor(){
-    const params=inject(ActivatedRoute).snapshot.queryParamMap;
+    inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe(params=>{
+    if(params.has('q')){this.filters.reset({q:params.get('q')??''});this.apply();}
     const status=params.get('status');
     if(status==='open'||status==='late'){this.filters.patchValue({status});this.apply();}
     if(params.has('order') && this.session.profile.value()?.admin){
        this.create();
        this.form.patchValue({order:params.get('order')!,line:Number(params.get('line')),product:params.get('item')??'',quantity:Number(params.get('quantity'))});
     }
+    });
  }
  apply(){
    const {q,status}=this.filters.getRawValue();

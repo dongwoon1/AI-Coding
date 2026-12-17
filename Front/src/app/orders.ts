@@ -1,3 +1,4 @@
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import { Component, inject, signal } from '@angular/core';
 import { DatePipe,DecimalPipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
@@ -60,10 +61,12 @@ export class OrdersPage {
    lines:this.fb.array([this.line()])
  });
  constructor(){
-   const params=inject(ActivatedRoute).snapshot.queryParamMap;
-   if(params.has('partner')||params.has('status')){
-     this.filters.patchValue({status:params.get('status')==='open'?'open':'all',partner:params.get('partner')??''});this.apply();
-   }
+   inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe(params=>{
+     if(params.has('partner')||params.has('status')||params.has('q')){
+       this.filters.reset({q:params.get('q')??'',status:params.get('status')==='open'?'open':'all',partner:params.get('partner')??''});
+       this.apply();
+     }
+   });
  }
  private line(){
    return this.fb.group({

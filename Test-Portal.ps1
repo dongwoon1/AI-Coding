@@ -282,6 +282,13 @@ try {
     if ('W01' -notin $paired.counterpart -or $uid -notin $paired.counterpart) {throw 'Missing transfer links'}
     $pairTotal=Invoke-TestSql "SELECT sum(quantity) FROM inventory WHERE item='$uid'"
     if ([decimal]$pairTotal -ne 1) {throw 'Transfer did not conserve stock'}
+    Test-Api GET 'search?q=%20' 400
+    $matchesFound=Test-Api GET "search?q=$uid" 200
+    foreach ($area in 'orders','employees','partners','production','purchases','items') {
+        if ($area -notin $matchesFound.area) {throw "Missing lookup area: $area"}
+    }
+    $traceLookup=Test-Api GET "search?q=H$uid" 200
+    if ($traceLookup.code -ne $uid) {throw 'Cannot find heat'}
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}
@@ -310,6 +317,8 @@ try {
     if ('E01' -in $records.employee -or 'E02' -notin $records.employee) {throw 'Attendance isolation failed'}
     Test-Api POST announcements 403 @{title='No';body='No'}
     Test-Api GET 'reports/daily?month=2026-12' 403
+    $visible=Test-Api GET "search?q=$uid" 200
+    if ('employees' -in $visible.area) {throw 'Search disclosed employee details'}
     Test-Api GET accounts 403
     Test-Api PUT accounts/demo01/enabled 403 @{enabled=$false}
     Test-Api PUT password 204 @{current=$password; password=($password+'!')}

@@ -26,6 +26,13 @@ test('dashboard, working routes, responsive layout and logout',async({page},info
  await expect(page.locator('.cards a')).toHaveCount(8);
  await expect(page.locator('.metrics a')).toHaveCount(4);
  await page.screenshot({path:info.outputPath('dashboard.png')});
+ await page.keyboard.press('/');
+ await expect(page.getByRole('dialog')).toBeVisible();
+ await page.getByRole('dialog').getByRole('searchbox').fill('P01');
+ await page.locator('dialog a.match').filter({hasText:'P01'}).first().click();
+ await expect(page.getByRole('searchbox')).toHaveValue('P01');
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await page.goto('/');
  await page.locator('.metrics a').first().click();
  await expect(field(page,'status')).toHaveValue('open');
  await expect(page.locator('table')).toBeVisible();

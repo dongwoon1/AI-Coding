@@ -3,11 +3,11 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { portalInterceptor } from './session';
-import { App } from './app';
+import { Login } from './login';
 
 it('requires credentials and handles a login failure', async ()=>{
  TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(withInterceptors([portalInterceptor])),provideHttpClientTesting()]});
- const fixture=TestBed.createComponent(App);
+ const fixture=TestBed.createComponent(Login);
  const http=TestBed.inject(HttpTestingController);
  fixture.detectChanges();
  http.expectOne('/api/session').flush(null);

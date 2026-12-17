@@ -1,3 +1,4 @@
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { HttpClient, httpResource } from '@angular/common/http';
@@ -40,6 +41,9 @@ export class Directory {
    '/api/directory/'+this.kind+'/'+encodeURIComponent(this.expanded())+'/history':undefined);
  readonly profile=new FormRecord<FormControl<string>>({});
  constructor(){
+   inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe(params=>{
+     if(params.has('q'))this.search.setValue(params.get('q')??'');
+   });
    for(const key of this.keys){
      const validators=[Validators.maxLength(160)];
      if(key==='email')validators.push(Validators.email);
