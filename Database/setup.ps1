@@ -5,6 +5,8 @@ $data = Join-Path $root 'pgdata'
 $env:PGPASSFILE = Join-Path $root 'pgpass.conf'
 $env:PGCLIENTENCODING = 'UTF8'
 $env:PGPASSWORD = $null
+$env:PGSERVICE = $null
+$env:PGOPTIONS = '-c client_min_messages=warning'
 function Invoke-PgTool($tool, [string[]]$params) {
     & (Join-Path $bin "$tool.exe") @params
     if ($LASTEXITCODE -ne 0) { throw "$tool failed: $LASTEXITCODE" }
@@ -12,6 +14,11 @@ function Invoke-PgTool($tool, [string[]]$params) {
 if (!(Test-Path "$bin\initdb.exe")) { throw 'Install PostgreSQL 17 first.' }
 if (!(Test-Path $root)) {
     New-Item -ItemType Directory $root | Out-Null
+}
+if ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+    throw 'Database root cannot be a symbolic link or junction.'
+}
+if (!(Test-Path "$root\pgpass.conf")) {
     $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     icacls.exe $root /inheritance:r /grant:r "*$($sid):(OI)(CI)F" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Cannot secure database directory.' }

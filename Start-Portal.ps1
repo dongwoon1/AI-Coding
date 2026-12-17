@@ -1,7 +1,12 @@
-param([switch]$NoBrowser, [switch]$CheckOnly)
+param([switch]$NoBrowser, [switch]$CheckOnly,[switch]$Rebuild)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
+foreach ($tool in 'node.exe','npm.cmd','dotnet.exe') {
+    if (!(Get-Command $tool -ErrorAction SilentlyContinue)) {throw "Missing $tool. Install Node.js and the .NET SDK first."}
+}
 $env:NG_CLI_ANALYTICS='false'
+$env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
+$env:PGOPTIONS='-c client_min_messages=warning'
 $env:ASPNETCORE_ENVIRONMENT='Production'
 $env:ConnectionStrings__Portal=$null
 $env:ConnectionStrings__Provision=$null
@@ -25,8 +30,28 @@ try {
         npm.cmd ci --no-audit --no-fund
         if ($LASTEXITCODE -ne 0) {throw 'Install failed'}
     }
-    npm.cmd run build
-    if ($LASTEXITCODE -ne 0) {throw 'Frontend build failed'}
+    # Reuse frontend output only when all inputs and published assets match the last local build.
+    $output='dist\company-portal\browser'
+    $stamp='dist\company-portal\local-build.txt'
+    function Get-PortalFingerprint {
+        $files=@(Get-ChildItem src,public -Recurse -File -Force)
+        $files+=@(Get-Item angular.json,package.json,package-lock.json,tsconfig.json,tsconfig.app.json)
+        if (Test-Path -LiteralPath $output) {$files+=@(Get-ChildItem $output -Recurse -File)}
+        $parts=@(node.exe --version)
+        $parts+=@($files | Sort-Object FullName | ForEach-Object {
+            $_.FullName+':'+(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+        })
+        return ($parts -join '|')
+    }
+    $fingerprint=Get-PortalFingerprint
+    if ($Rebuild -or !(Test-Path "$output\index.html") -or !(Test-Path $stamp) -or
+        (Get-Content -LiteralPath $stamp -Raw -Encoding UTF8).Trim() -ne $fingerprint) {
+        npm.cmd run build
+        if ($LASTEXITCODE -ne 0) {throw 'Frontend build failed'}
+        Set-Content -LiteralPath $stamp -Value (Get-PortalFingerprint) -Encoding UTF8
+    } else {
+        Write-Host 'Frontend already up to date.'
+    }
 } finally {Pop-Location}
 $env:ASPNETCORE_WEBROOT=Join-Path $PSScriptRoot 'Front\dist\company-portal\browser'
 $env:LaunchPortal=(!$NoBrowser -and !$CheckOnly).ToString()
