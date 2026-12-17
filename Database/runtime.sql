@@ -101,3 +101,15 @@ CREATE TABLE IF NOT EXISTS leave_requests (
 CREATE INDEX IF NOT EXISTS leave_requests_owner ON leave_requests(employee,starts,ends);
 CREATE INDEX IF NOT EXISTS leave_requests_status ON leave_requests(status,submitted DESC);
 GRANT SELECT,INSERT,UPDATE(status,reviewer,review_note,reviewed) ON leave_requests TO portal_app;
+-- A transfer joins two ledger entries. Material issues link a negative entry to its job.
+CREATE TABLE IF NOT EXISTS warehouse_transfers (
+ issued uuid PRIMARY KEY REFERENCES stock_movements,
+ received uuid NOT NULL UNIQUE REFERENCES stock_movements,
+ CHECK(issued<>received)
+);
+CREATE TABLE IF NOT EXISTS production_materials (
+ movement uuid PRIMARY KEY REFERENCES stock_movements,
+ job text NOT NULL REFERENCES production_jobs
+);
+CREATE INDEX IF NOT EXISTS production_materials_job ON production_materials(job);
+GRANT SELECT,INSERT ON warehouse_transfers,production_materials TO portal_app;

@@ -1,7 +1,7 @@
 <a class="back" routerLink="/">← ホーム</a>
 <div class="heading"><div><span class="eyebrow">Production</span><h1>製造管理</h1></div>
 <div class="actions"><a mat-stroked-button routerLink="/orders">受注一覧</a><a mat-stroked-button routerLink="/inventory">在庫一覧</a>
-@if(session.profile.value()?.admin){<button mat-flat-button [disabled]="open()||!!completion()||!!inspecting()" (click)="create()">＋ 製造指示</button>}
+@if(session.profile.value()?.admin){<button mat-flat-button [disabled]="open()||!!completion()||!!inspecting()||!!material()" (click)="create()">＋ 製造指示</button>}
 </div></div>
 @if(open()){
 <form class="panel" [formGroup]="form" (ngSubmit)="submit()">
@@ -22,6 +22,7 @@
 @if(error()){<p role="alert">{{error()}}</p>}
 <div class="actions"><button mat-flat-button [disabled]="busy()">登録する</button><button mat-button type="button" [disabled]="busy()" (click)="open.set(false)">キャンセル</button></div>
 </form>}
+@if(material();as code){<portal-movement [materialFor]="code" (closed)="material.set('')" (posted)="issued()"/>}
 @if(inspecting();as job){<portal-inspection [job]="job.code" [completed]="!!job.completed" (closed)="inspecting.set(null)" (changed)="rows.reload()"/>}
 @if(completion();as source){<portal-movement [source]="source" (closed)="completion.set(null)" (posted)="posted()"/>}
 @if(message()){<p role="status" class="success">{{message()}}</p>}
@@ -39,12 +40,12 @@
 <thead><tr><th>指示番号</th><th>受注 / 明細</th><th>製品</th><th class="numeric">製造数量</th><th>納期</th><th>状態</th><th>品質検査</th><th>入庫先 / 操作</th></tr></thead>
 <tbody>
 @for(row of list;track row.code){
-<tr><td>{{row.code}}</td><td>{{row.reference||'—'}} @if(row.line){ / {{row.line}} }</td><td>{{row.name}} ({{row.product}})</td>
+<tr><td>{{row.code}}<br><a routerLink="/movements" [queryParams]="{q:row.code}">入出庫履歴</a></td><td>{{row.reference||'—'}} @if(row.line){ / {{row.line}} }</td><td>{{row.name}} ({{row.product}})</td>
 <td class="numeric">{{row.quantity|number:'1.0-3'}} {{row.unit}}</td><td>{{row.due}}</td>
 <td><span class="tag" [class.idle]="!row.completed">{{row.completed?'完了':today > row.due?'納期超過':'未完了'}}</span></td>
-<td><button mat-button (click)="inspect(row)" [disabled]="open()||!!completion()||!!inspecting()">{{row.verdict==='hold'?'保留':row.verdict==='pass'?'合格':'検査記録'}}</button> {{row.heat}}</td>
-<td>@if(row.completed){ {{row.warehouse}} · {{row.completed|date:'yyyy/MM/dd':'+0900'}} }
-@else if(row.verdict==='hold'){保留中}@else if(session.profile.value()?.admin){<button mat-button [disabled]="open()||!!completion()||!!inspecting()" (click)="finish(row)">完了・入庫</button>}@else{—}</td></tr>
+<td><button mat-button (click)="inspect(row)" [disabled]="open()||!!completion()||!!inspecting()||!!material()">{{row.verdict==='hold'?'保留':row.verdict==='pass'?'合格':'検査記録'}}</button> {{row.heat}}</td>
+<td>@if(!row.completed&&session.profile.value()?.admin){<button mat-button [disabled]="open()||!!completion()||!!inspecting()||!!material()" (click)="issue(row)">材料払出</button>}@if(row.completed){ {{row.warehouse}} · {{row.completed|date:'yyyy/MM/dd':'+0900'}} }
+@else if(row.verdict==='hold'){保留中}@else if(session.profile.value()?.admin){<button mat-button [disabled]="open()||!!completion()||!!inspecting()||!!material()" (click)="finish(row)">完了・入庫</button>}@else{—}</td></tr>
 }@empty{<tr><td colspan="8" class="empty">該当する指示はありません。</td></tr>}
 </tbody></table></div>
 <div class="pager"><span>全 {{list[0]?.total??0}} 件</span><div class="actions"><button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">前へ</button>

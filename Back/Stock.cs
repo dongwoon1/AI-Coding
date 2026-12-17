@@ -4,7 +4,7 @@ using System.Security.Claims;
 internal static class Stock
 {
     internal record Movement(Guid Id, string? Warehouse, string? Item, decimal Delta, string? Reason,
-        string? Order, int? Line, string? Job);
+        string? Order, int? Line, string? Job, string? Destination, string? MaterialFor);
 
     public static void Map(RouteGroupBuilder api)
     {
@@ -32,11 +32,14 @@ internal static class Stock
             """;
         const string movements = """
             SELECT s.id,s.posted_at AS posted,s.warehouse,w.name AS location,s.item,i.name,i.unit,
-              s.delta,s.balance,s.reason,s.employee,q.heat,s.order_code AS reference,s.line_no AS line,s.job,
+              s.delta,s.balance,s.reason,s.employee,q.heat,s.order_code AS reference,s.line_no AS line,s.job,pm.job AS material,peer.warehouse AS counterpart,
               count(*) OVER() AS total
             FROM stock_movements s JOIN warehouses w ON s.warehouse=w.code JOIN items i ON s.item=i.code
-            LEFT JOIN LATERAL (SELECT heat FROM inspections WHERE job=s.job ORDER BY id DESC LIMIT 1) q ON true
-            WHERE strpos(lower(concat_ws(' ',w.name,w.code,i.name,i.code,s.reason,s.order_code,s.job,q.heat)),lower($1))>0
+            LEFT JOIN production_materials pm ON pm.movement=s.id
+            LEFT JOIN warehouse_transfers wt ON s.id=wt.issued OR s.id=wt.received
+            LEFT JOIN stock_movements peer ON peer.id=CASE WHEN s.id=wt.issued THEN wt.received ELSE wt.issued END
+            LEFT JOIN LATERAL (SELECT heat FROM inspections WHERE job=coalesce(s.job,pm.job) ORDER BY id DESC LIMIT 1) q ON true
+            WHERE strpos(lower(concat_ws(' ',w.name,w.code,i.name,i.code,s.reason,s.order_code,s.job,q.heat,pm.job,peer.warehouse)),lower($1))>0
             ORDER BY s.posted_at DESC,s.id LIMIT 15 OFFSET $2
             """;
         var offset=((page??1)-1)*15;
@@ -54,6 +57,11 @@ internal static class Stock
             || (input.Job != null && (input.Order != null || !DirectoryApi.IsCode(input.Job))))
             return Results.BadRequest();
 
+        if (new[]{input.Job,input.Order,input.Destination,input.MaterialFor}.Count(x=>x!=null)>1 ||
+            (input.Destination!=null && (!DirectoryApi.IsCode(input.Destination) ||
+                input.Destination==input.Warehouse || input.Delta>=0)) ||
+            (input.MaterialFor!=null && (!DirectoryApi.IsCode(input.MaterialFor) || input.Delta>=0)))
+            return Results.BadRequest();
         await using var conn = await db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
         if (input.Order != null && input.Line is int line)
@@ -86,6 +94,49 @@ internal static class Stock
             check.Parameters.AddWithValue(input.Delta);
             if (await check.ExecuteScalarAsync(ct) is null) return Results.BadRequest();
         }
+        if (input.MaterialFor != null)
+        {
+            await Quality.LockJob(conn,tx,input.MaterialFor,ct);
+            await using var job=new NpgsqlCommand("""
+                SELECT 1 FROM production_jobs j WHERE j.code=$1
+                 AND NOT EXISTS (SELECT FROM stock_movements WHERE job=j.code)
+                """,conn,tx);
+            job.Parameters.AddWithValue(input.MaterialFor);
+            if(await job.ExecuteScalarAsync(ct) is null) return Results.Conflict();
+        }
+        if (input.Destination!=null)
+        {
+            // Serialize opposite transfers of the same item before acquiring inventory row locks.
+            await using var gate=new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtext($1),-3)",conn,tx);
+            gate.Parameters.AddWithValue(input.Item!);
+            await gate.ExecuteNonQueryAsync(ct);
+        }
+        var employee=user.FindFirstValue("employee")!;
+        var balance=await Record(conn,tx,input,employee,ct);
+        if (balance is null) return Results.Conflict();
+        if (input.Destination!=null)
+        {
+            var inbound=input with {Id=Guid.NewGuid(), Warehouse=input.Destination, Delta=-input.Delta, Destination=null};
+            if (await Record(conn,tx,inbound,employee,ct) is null) return Results.Conflict();
+            await using var link=new NpgsqlCommand("INSERT INTO warehouse_transfers(issued,received) VALUES($1,$2)",conn,tx);
+            link.Parameters.AddWithValue(input.Id);
+            link.Parameters.AddWithValue(inbound.Id);
+            await link.ExecuteNonQueryAsync(ct);
+        }
+        if(input.MaterialFor!=null)
+        {
+            await using var link=new NpgsqlCommand("INSERT INTO production_materials(movement,job) VALUES($1,$2)",conn,tx);
+            link.Parameters.AddWithValue(input.Id);
+            link.Parameters.AddWithValue(input.MaterialFor);
+            await link.ExecuteNonQueryAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+        return Results.Ok(new {input.Id, balance});
+    }
+
+    private static async Task<decimal?> Record(NpgsqlConnection conn,NpgsqlTransaction tx,Movement input,
+        string employee,CancellationToken ct)
+    {
         var sql = input.Delta > 0 ? """
             INSERT INTO inventory(warehouse,item,quantity) VALUES($1,$2,$3)
             ON CONFLICT(warehouse,item) DO UPDATE SET quantity=inventory.quantity+excluded.quantity
@@ -98,7 +149,7 @@ internal static class Stock
         adjust.Parameters.AddWithValue(input.Warehouse!);
         adjust.Parameters.AddWithValue(input.Item!);
         adjust.Parameters.AddWithValue(input.Delta);
-        if (await adjust.ExecuteScalarAsync(ct) is not decimal balance) return Results.Conflict();
+        if (await adjust.ExecuteScalarAsync(ct) is not decimal balance) return null;
 
         await using var log = new NpgsqlCommand("""
             INSERT INTO stock_movements(id,warehouse,item,delta,balance,reason,employee,order_code,line_no,job)
@@ -109,13 +160,12 @@ internal static class Stock
         log.Parameters.AddWithValue(input.Item!);
         log.Parameters.AddWithValue(input.Delta);
         log.Parameters.AddWithValue(balance);
-        log.Parameters.AddWithValue(input.Reason.Trim());
-        log.Parameters.AddWithValue(user.FindFirstValue("employee")!);
+        log.Parameters.AddWithValue(input.Reason!.Trim());
+        log.Parameters.AddWithValue(employee);
         log.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Text,(object?)input.Order ?? DBNull.Value);
         log.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Integer,(object?)input.Line ?? DBNull.Value);
         log.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Text,(object?)input.Job ?? DBNull.Value);
         await log.ExecuteNonQueryAsync(ct);
-        await tx.CommitAsync(ct);
-        return Results.Ok(new {input.Id, balance});
+        return balance;
     }
 }

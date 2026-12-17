@@ -33,6 +33,9 @@ export class Production {
  readonly items=httpResource<Choice[]>(()=>this.open()?'/api/choices/items':undefined);
  readonly error=signal('');
  readonly message=signal('');
+ readonly material=signal('');
+ issue(job:Job){this.message.set('');this.material.set(job.code);window.scrollTo({top:0,behavior:'smooth'});}
+ issued(){this.material.set('');this.message.set('材料払出を記録しました。');}
  readonly inspecting=signal<Job|null>(null);
  inspect(job:Job){this.inspecting.set(job);window.scrollTo({top:0,behavior:'smooth'});}
  readonly completion=signal<Source|null>(null);

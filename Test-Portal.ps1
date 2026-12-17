@@ -145,11 +145,15 @@ try {
     $pass=Test-Api POST $path 201 $check
     $audit=Test-Api GET $path 200
     if ($audit.Count -ne 2 -or $audit[0].verdict -ne 'pass') {throw 'Inspection history lost'}
+    $issue=@{id=[guid]::NewGuid();warehouse='W01';item='I02';delta=-0.1;reason='material';materialFor=$uid}
+    $out=Test-Api POST movements 200 $issue
     $first=Test-Api POST movements 200 $move
+    $issue.id=[guid]::NewGuid()
+    Test-Api POST movements 409 $issue
     $check.previous=$pass.id
     Test-Api POST $path 409 $check
     $trace=Test-Api GET "movements?q=H$uid" 200
-    if ($trace.job -ne $uid) {throw 'Heat trace lost'}
+    if ($uid -notin $trace.job -or $uid -notin $trace.material) {throw 'Heat trace lost'}
     if ($first.balance -ne 1.25) {throw 'Job not posted'}
     $move.id=[guid]::NewGuid()
     Test-Api POST movements 409 $move
@@ -181,7 +185,7 @@ try {
     $low=Test-Api GET "inventory?low=true&q=$uid" 200
     if ($low.item -ne $uid -or $low.threshold -ne 5.5) {throw 'Threshold filter failed'}
     $history=Test-Api GET "movements?q=$uid" 200
-    if ($history.Count -ne 4) {throw 'Inconsistent movement history'}
+    if ($history.Count -ne 5) {throw 'Inconsistent movement history'}
     Test-Api GET 'attendance?month=2026-13' 400
     $sample=Test-Api GET 'attendance?month=2026-12&employee=E01' 200
     if (32400 -notin $sample.seconds) {throw 'Shift duration mismatch'}
@@ -266,6 +270,18 @@ try {
     if ($result[0].status -ne 'approved' -or $result[0].reviewer -ne 'E01') {throw 'Missing leave decision'}
     Test-Api PUT "leave/$($apply.id)" 409 @{status='withdrawn'}
     $client=$adminClient
+    $transfer=@{id=[guid]::NewGuid();warehouse=$uid;destination=$uid;item=$uid;delta=-0.25;reason='Relocation'}
+    Test-Api POST movements 400 $transfer
+    $transfer.destination='unknown'
+    Test-Api POST movements 400 $transfer
+    $transfer.destination='W01'
+    $sent=Test-Api POST movements 200 $transfer
+    if ($sent.balance -ne 0.75) {throw 'Transfer source mismatch'}
+    Test-Api POST movements 409 $transfer
+    $paired=Test-Api GET "movements?q=$uid" 200
+    if ('W01' -notin $paired.counterpart -or $uid -notin $paired.counterpart) {throw 'Missing transfer links'}
+    $pairTotal=Invoke-TestSql "SELECT sum(quantity) FROM inventory WHERE item='$uid'"
+    if ([decimal]$pairTotal -ne 1) {throw 'Transfer did not conserve stock'}
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}

@@ -77,13 +77,20 @@ test('partner registration, order, production receipt and shipment',async({page}
  await field(page,'code').fill('J'+code);
  await button(page,'登録する').click();
  const job=page.getByRole('row').filter({hasText:'J'+code});
+ await job.getByRole('button',{name:'材料払出'}).click();
+ await field(page,'warehouse').selectOption('W01');
+ await field(page,'item').selectOption('I02');
+ await field(page,'quantity').fill('0.1');
+ await button(page,'在庫に反映').click();
+ await expect(page.locator('.success')).toContainText('材料払出');
  await job.getByRole('button',{name:'検査記録'}).click();
  await field(page,'heat').fill('H'+code);
  await field(page,'verdict').selectOption('hold');
  await field(page,'note').fill('寸法の再確認');
  await button(page,'検査結果を記録').click();
  await expect(page.locator('td')).not.toHaveCount(0);
- await expect(page.getByText('保留中',{exact:true})).toBeVisible();
+ await expect(job).toContainText('保留中');
+ await expect(job.getByRole('button',{name:'完了・入庫'})).toHaveCount(0);
  await field(page,'verdict').selectOption('pass');
  await field(page,'note').fill('再確認済み');
  await button(page,'検査結果を記録').click();
@@ -105,7 +112,7 @@ test('partner registration, order, production receipt and shipment',async({page}
  await page.goto('/movements');
  await page.getByRole('searchbox').fill(code);
  await button(page,'検索').click();
- await expect(page.locator('tbody>tr')).toHaveCount(2);
+ await expect(page.locator('tbody>tr')).toHaveCount(3);
 });
 
 test('staff cannot administer users or submit business changes',async({page})=>{
@@ -171,4 +178,26 @@ test('an employee submits leave and an administrator returns it with a note',asy
  await manager.close();
  await button(page,'更新').click();
  await expect(page.locator('article').filter({hasText:code})).toContainText('日付をご確認ください');
+});
+test('warehouse transfer writes one linked pair',async({page})=>{
+ page.on('dialog',dialog=>dialog.accept());
+ await login(page);
+ await page.goto('/warehouses');
+ await button(page,'＋ 新規登録').click();
+ await field(page,'code').fill('W'+code);
+ await field(page,'name').fill('試験倉庫 '+code);
+ await button(page,'保存').click();
+ await expect(page.locator('.success')).toContainText(code);
+ await page.goto('/inventory');
+ await button(page,'＋ 在庫調整').click();
+ await field(page,'direction').selectOption('transfer');
+ await field(page,'warehouse').selectOption('W01');
+ await field(page,'destination').selectOption('W'+code);
+ await field(page,'item').selectOption('I01');
+ await field(page,'quantity').fill('0.1');
+ await field(page,'reason').fill('移動 '+code);
+ await button(page,'在庫に反映').click();
+ await expect(page.locator('.success')).toContainText('在庫を更新しました');
+ await page.goto('/movements?q=W'+code);
+ await expect(page.locator('tbody>tr')).toHaveCount(2);
 });

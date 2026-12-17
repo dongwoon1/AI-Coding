@@ -10,7 +10,7 @@ import {Session} from './session';
 import {Movement} from './movement';
 
 interface Stock {
-  id?:string;heat?:string;item:string;name:string;location:string;warehouse:string;quantity:number;threshold:number|null;unit:string;total:number;
+  id?:string;heat?:string;material?:string;counterpart?:string;item:string;name:string;location:string;warehouse:string;quantity:number;threshold:number|null;unit:string;total:number;
   delta:number;balance:number;posted:string;reason:string;employee:string;reference?:string;line?:number;job?:string;
 }
 
@@ -25,6 +25,10 @@ export class Inventory {
  readonly search=new FormControl('',{nonNullable:true});
  readonly low=signal(false);
  readonly term=signal('');
+ constructor(){
+   const term=inject(ActivatedRoute).snapshot.queryParamMap.get('q');
+   if(term){this.term.set(term);this.search.setValue(term);}
+ }
  readonly open=signal(false);
  readonly message=signal('');
  readonly rows=httpResource<Stock[]>(()=>'/api/'+(this.history?'movements':'inventory')+'?page='+this.page()+'&q='+encodeURIComponent(this.term())+(this.history?'':'&low='+this.low()));
