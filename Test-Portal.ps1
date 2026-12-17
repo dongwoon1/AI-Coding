@@ -113,6 +113,41 @@ try {
     $created=Test-Api POST orders 201 $order
     $purchase=Test-Api GET "orders?kind=purchase&q=$uid" 200
     if ($purchase.code -ne $order.code) {throw 'Purchase not found'}
+    $job=@{code=$uid;product='I01';quantity=1.25;due='2026-12-03';order=$uid;line=1}
+    $created=Test-Api POST production 201 $job
+    $job.code='J'+$uid
+    Test-Api POST production 409 $job
+    $open=Test-Api GET "production?status=open&q=$uid" 200
+    if ($open.code -ne $uid) {throw 'Missing job'}
+    $move=@{id=[guid]::NewGuid();warehouse=$uid;item='I01';delta=1.25;reason='Job completed';job=$uid}
+    $first=Test-Api POST movements 200 $move
+    if ($first.balance -ne 1.25) {throw 'Job not posted'}
+    $move.id=[guid]::NewGuid()
+    Test-Api POST movements 409 $move
+    $done=Test-Api GET "production?status=done&q=$uid" 200
+    if (!$done.completed) {throw 'No completion'}
+    $move.Remove('job')
+    $move.delta=-2
+    Test-Api POST movements 409 $move
+    $move.order=$uid
+    $move.line=1
+    $move.reason='Delivery'
+    $move.delta=-1
+    $delivered=Test-Api POST movements 200 $move
+    if ($delivered.balance -ne 0.25) {throw 'Delivery balance mismatch'}
+    $move.delta=-0.5
+    Test-Api POST movements 409 $move
+    $details=Test-Api GET "orders/$uid" 200
+    if ($details[0].remaining -ne 0.25 -or $details[0].unplanned -ne 0) {throw 'Outstanding quantities incorrect'}
+    $move.order='B'+$uid
+    $move.delta=1
+    $move.id=[guid]::NewGuid()
+    $received=Test-Api POST movements 200 $move
+    Test-Api POST movements 409 $move
+    $stock=Test-Api GET "inventory?q=$uid" 200
+    if ($stock.quantity -ne 1.25) {throw 'Inconsistent stock'}
+    $history=Test-Api GET "movements?q=$uid" 200
+    if ($history.Count -ne 3) {throw 'Inconsistent movement history'}
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}
@@ -120,6 +155,8 @@ try {
     Test-Api POST directory/partners 403 @{code='NO';name='Denied'}
     Test-Api GET directory/employees 403
     Test-Api POST orders 403 $order
+    Test-Api POST movements 403 $move
+    Test-Api POST production 403 $job
     Test-Api GET accounts 403
     Test-Api PUT accounts/demo01/enabled 403 @{enabled=$false}
     Test-Api PUT password 204 @{current=$password; password=($password+'!')}

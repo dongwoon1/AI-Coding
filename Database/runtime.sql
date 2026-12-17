@@ -20,3 +20,23 @@ GRANT INSERT, UPDATE(name,department) ON employees TO portal_app;
 GRANT INSERT, UPDATE(name,unit) ON items TO portal_app;
 -- Order headers and lines are committed together.
 GRANT INSERT ON orders, order_lines TO portal_app;
+-- Append-only material movements record manual adjustments, deliveries and completed jobs.
+CREATE TABLE IF NOT EXISTS stock_movements (
+ id uuid PRIMARY KEY,
+ warehouse text NOT NULL REFERENCES warehouses,
+ item text NOT NULL REFERENCES items,
+ delta numeric(15,3) NOT NULL CHECK(delta<>0),
+ balance numeric(15,3) NOT NULL CHECK(balance>=0),
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 160),
+ employee text NOT NULL REFERENCES employees,
+ posted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ order_code text, line_no integer,
+ job text UNIQUE REFERENCES production_jobs,
+ FOREIGN KEY(order_code,line_no) REFERENCES order_lines MATCH FULL,
+ CHECK(job IS NULL OR (order_code IS NULL AND delta>0))
+);
+CREATE INDEX IF NOT EXISTS stock_history_idx ON stock_movements(posted_at DESC);
+CREATE INDEX IF NOT EXISTS stock_line_idx ON stock_movements(order_code,line_no);
+GRANT SELECT,INSERT ON stock_movements TO portal_app;
+GRANT INSERT,UPDATE(quantity) ON inventory TO portal_app;
+GRANT INSERT ON production_jobs TO portal_app;

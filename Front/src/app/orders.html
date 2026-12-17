@@ -3,9 +3,10 @@
  <div><span class="eyebrow">{{purchase?'Purchasing':'Sales'}}</span><h1>{{purchase?'調達・発注管理':'受注管理'}}</h1></div>
  <div class="actions">
  <a mat-stroked-button [routerLink]="purchase?'/orders':'/purchases'">{{purchase?'受注':'発注'}}一覧</a>
- @if(session.profile.value()?.admin){<button mat-flat-button (click)="create()" [disabled]="open()">＋ {{label}}登録</button>}
+ @if(session.profile.value()?.admin){<button mat-flat-button (click)="create()" [disabled]="open()||!!movement()">＋ {{label}}登録</button>}
  </div>
 </div>
+@if(movement();as source){<portal-movement [source]="source" (closed)="movement.set(null)" (posted)="posted()"/>}
 @if(open()){
 <form class="panel" [formGroup]="form" (ngSubmit)="save()">
  <h2>{{label}}情報</h2>
@@ -60,10 +61,14 @@
 <tr><td colspan="7" class="detail">
 @if(details.error()){<p role="alert">明細を取得できません。</p>}
 @else if(details.hasValue()){
-<table><thead><tr><th>行</th><th>品目</th><th class="numeric">数量</th><th class="numeric">単価（円）</th><th class="numeric">金額（円）</th></tr></thead>
+<table><thead><tr><th>行</th><th>品目</th><th class="numeric">数量</th><th class="numeric">単価（円）</th><th class="numeric">金額（円）</th><th>未{{purchase?'入荷':'出荷'}}</th><th>操作</th></tr></thead>
 <tbody>@for(line of details.value();track line.line){
 <tr><td>{{line.line}}</td><td>{{line.name}} ({{line.item}})</td><td class="numeric">{{line.quantity|number:'1.0-3'}} {{line.unit}}</td>
-<td class="numeric">{{line.price|number:'1.0-2'}}</td><td class="numeric">{{line.amount|number:'1.0-5'}}</td></tr>
+<td class="numeric">{{line.price|number:'1.0-2'}}</td><td class="numeric">{{line.amount|number:'1.0-5'}}</td><td>{{line.remaining|number:'1.0-3'}} {{line.unit}}</td>
+<td>@if(session.profile.value()?.admin){
+@if(line.remaining>0){<button mat-button (click)="move(row.code,line)" [disabled]="open()||!!movement()">{{purchase?'入荷':'出荷'}}</button>}
+@if(!purchase && line.unplanned>0){<a mat-button routerLink="/production" [queryParams]="{order:row.code,line:line.line,item:line.item,quantity:line.unplanned}">製造指示</a>}
+}</td></tr>
 }</tbody></table>
 }@else{読み込み中…}
 </td></tr>}

@@ -10,13 +10,12 @@ import { Session } from './session';
 import type { Choice } from './directory';
 
 interface Order { code:string;date:string;partner:string;owner:string;amount:number;lines:number;total:number }
-interface Detail { line:number;item:string;name:string;quantity:number;price:number;amount:number;unit:string }
-export function tokyoDate(){
- return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
-}
+interface Detail { line:number;item:string;name:string;quantity:number;price:number;amount:number;unit:string; remaining:number; unplanned:number }
+import {tokyoDate} from './dates';
+import {Movement,Source} from './movement';
 
 @Component({
- imports:[ReactiveFormsModule,DecimalPipe,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
+ imports:[Movement,ReactiveFormsModule,DecimalPipe,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
  templateUrl:'./orders.html',
  styles:[`
    .row{display:grid;grid-template-columns:2fr 1fr 1fr auto;align-items:start;gap:10px}
@@ -27,6 +26,12 @@ export function tokyoDate(){
  `]
 })
 export class OrdersPage {
+ readonly movement=signal<Source|null>(null);
+ move(order:string,line:Detail){
+   this.movement.set({order,line:line.line,item:line.item,quantity:line.remaining,outbound:!this.purchase});
+   this.message.set('');window.scrollTo({top:0,behavior:'smooth'});
+ }
+ posted(){this.movement.set(null);this.message.set('入出庫を反映しました。');this.details.reload();this.orders.reload();}
  readonly session=inject(Session);
  readonly purchase=inject(ActivatedRoute).snapshot.routeConfig?.path==='purchases';
  readonly label=this.purchase?'発注':'受注';

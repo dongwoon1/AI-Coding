@@ -1,0 +1,76 @@
+import {Component,inject,signal} from '@angular/core';
+import {DatePipe,DecimalPipe} from '@angular/common';
+import {HttpClient,httpResource} from '@angular/common/http';
+import {FormBuilder,ReactiveFormsModule,Validators} from '@angular/forms';
+import {ActivatedRoute,RouterLink} from '@angular/router';
+import {MatButtonModule} from '@angular/material/button';
+import {MatFormFieldModule} from '@angular/material/form-field';
+import {MatInputModule} from '@angular/material/input';
+import {Session} from './session';
+import {Movement,Source} from './movement';
+import type {Choice} from './directory';
+import {tokyoDate} from './dates';
+
+interface Job {
+ code:string;reference:string|null;line:number|null;product:string;name:string;unit:string;
+ quantity:number;due:string;completed:string|null;warehouse:string|null;total:number;
+}
+@Component({
+ imports:[DecimalPipe,DatePipe,RouterLink,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule,Movement],
+ templateUrl:'./production.html'
+})
+export class Production {
+ readonly session=inject(Session);
+ private readonly fb=inject(FormBuilder).nonNullable;
+ private readonly http=inject(HttpClient);
+ readonly page=signal(1);
+ readonly query=signal('');
+ readonly filters=this.fb.group({q:'',status:'all'});
+ readonly rows=httpResource<Job[]>(()=>'/api/production?page='+this.page()+this.query());
+ readonly open=signal(false);
+ readonly busy=signal(false);
+ readonly items=httpResource<Choice[]>(()=>this.open()?'/api/choices/items':undefined);
+ readonly error=signal('');
+ readonly message=signal('');
+ readonly completion=signal<Source|null>(null);
+ readonly today=tokyoDate();
+ private readonly codeRule=Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/);
+ readonly form=this.fb.group({
+   code:['',[Validators.required,this.codeRule]],product:['',Validators.required],
+   quantity:[1,[Validators.required,Validators.min(0.001),Validators.pattern(/^\d+(\.\d{1,3})?$/)]],
+   due:[this.today,Validators.required],order:['',this.codeRule],line:this.fb.control<number|null>(null,Validators.min(1))
+ });
+ constructor(){
+    const params=inject(ActivatedRoute).snapshot.queryParamMap;
+    if(params.has('order') && this.session.profile.value()?.admin){
+       this.create();
+       this.form.patchValue({order:params.get('order')!,line:Number(params.get('line')),product:params.get('item')??'',quantity:Number(params.get('quantity'))});
+    }
+ }
+ apply(){
+   const {q,status}=this.filters.getRawValue();
+   this.query.set('&q='+encodeURIComponent(q.trim())+'&status='+status);
+   this.page.set(1);this.rows.reload();
+ }
+ create(){this.open.set(true);this.error.set('');this.message.set('');this.form.reset();}
+ submit(){
+    if(this.form.invalid||this.busy())return;
+    const data=this.form.getRawValue();
+    if(!!data.order!==!!data.line || (data.line!==null && !Number.isInteger(data.line))){
+       this.error.set('受注番号と明細行番号はセットで入力してください。');return;
+    }
+    this.busy.set(true);this.error.set('');
+    this.http.post('/api/production',{...data,order:data.order||null}).subscribe({
+       next:()=>{this.busy.set(false);this.open.set(false);this.message.set('製造指示を登録しました。');this.filters.reset({q:data.code});this.apply();},
+       error:e=>{this.busy.set(false);this.error.set(e.status===409?'番号の重複、受注残数、納期、品目を確認してください。':'登録できませんでした。入力内容を確認してください。');}
+    });
+ }
+ finish(job:Job){
+    this.message.set('');
+    this.completion.set({job:job.code,item:job.product,quantity:job.quantity});
+    window.scrollTo({top:0,behavior:'smooth'});
+ }
+ posted(){
+    this.completion.set(null);this.message.set('製造完了と入庫を記録しました。');this.apply();
+ }
+}

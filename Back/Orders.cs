@@ -35,8 +35,12 @@ internal static class Orders
         if (!DirectoryApi.IsCode(code)) return Results.BadRequest();
         return await PortalDb.Rows(db, """
             SELECT l.line_no AS line,l.item,i.name,i.unit,l.quantity,l.unit_price AS price,
-                l.quantity*l.unit_price AS amount
-            FROM order_lines l JOIN items i ON i.code=l.item WHERE order_code=$1 ORDER BY l.line_no
+                l.quantity*l.unit_price AS amount,
+                l.quantity-coalesce((SELECT sum(abs(delta)) FROM stock_movements m
+                    WHERE m.order_code=l.order_code AND m.line_no=l.line_no),0) AS remaining,
+                l.quantity-coalesce((SELECT sum(quantity) FROM production_jobs j
+                    WHERE j.order_code=l.order_code AND j.line_no=l.line_no),0) AS unplanned
+            FROM order_lines l JOIN items i ON i.code=l.item WHERE l.order_code=$1 ORDER BY l.line_no
             """, ct, code);
     }
 
