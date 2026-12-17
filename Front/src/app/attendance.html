@@ -1,5 +1,5 @@
 <a routerLink="/" class="back">← ホーム</a>
-<div class="heading"><div><span class="eyebrow">Attendance</span><h1>勤怠管理</h1></div></div>
+<div class="heading"><div><span class="eyebrow">Attendance</span><h1>勤怠管理</h1></div><a mat-stroked-button routerLink="/leave">休暇申請</a></div>
 <section class="panel">
 <h2>自分の打刻 · {{session.profile.value()?.employee}}</h2>
 <portal-punch (recorded)="own()"/>

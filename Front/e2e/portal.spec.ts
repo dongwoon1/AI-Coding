@@ -150,3 +150,25 @@ test('monthly totals, partner breakdown and downloadable CSV', async({page})=>{
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+test('an employee submits leave and an administrator returns it with a note',async({page,browser})=>{
+ page.on('dialog',dialog=>dialog.accept());
+ await login(page,'demo02');
+ await page.goto('/attendance');
+ await page.getByRole('link',{name:'休暇申請'}).click();
+ await button(page,'＋ 新規申請').click();
+ await field(page,'note').fill(code);
+ await button(page,'申請する').click();
+ await expect(page.locator('.success')).toContainText('申請しました');
+ const manager=await browser.newPage({baseURL:'http://127.0.0.1:15184'});
+ manager.on('dialog',dialog=>dialog.accept());
+ await login(manager);
+ await manager.goto('/leave');
+ await button(manager,'承認一覧').click();
+ await manager.locator('article').filter({hasText:code}).getByRole('button',{name:'内容を確認'}).click();
+ await manager.getByRole('textbox',{name:/コメント/}).fill('日付をご確認ください');
+ await button(manager,'差し戻す').click();
+ await expect(manager.locator('.success')).toContainText('差戻し');
+ await manager.close();
+ await button(page,'更新').click();
+ await expect(page.locator('article').filter({hasText:code})).toContainText('日付をご確認ください');
+});

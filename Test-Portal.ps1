@@ -240,6 +240,32 @@ try {
     $rows=([Text.Encoding]::UTF8.GetString($csv.RawContentStream.ToArray()).TrimStart([char]0xFEFF)) | ConvertFrom-Csv
     $match=$rows | Where-Object {$_.'取引先コード' -eq $testPartner.code}
     if ($match.'取引先名' -ne ("'"+$testPartner.name) -or [decimal]$match.'受注額' -ne 17) {throw 'Invalid CSV'}
+    $adminClient=$client
+    $client=New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    $newStaff=Test-Api POST login 200 @{login=$uid;password=$password}
+    $request=@{id=[guid]::NewGuid();category='paid';starts='2026-12-05';ends='2026-12-04';note='Test'}
+    Test-Api POST leave 400 $request
+    $request.ends='2026-12-06'
+    $apply=Test-Api POST leave 201 $request
+    $request.id=[guid]::NewGuid()
+    Test-Api POST leave 409 $request
+    Test-Api GET 'leave?scope=review' 403
+    Test-Api PUT "leave/$($apply.id)" 403 @{status='approved'}
+    Test-Api PUT "leave/$($apply.id)" 204 @{status='withdrawn'}
+    $apply=Test-Api POST leave 201 $request
+    $applicant=$client
+    $client=$adminClient
+    $queue=Test-Api GET 'leave?scope=review&status=pending' 200
+    if ($apply.id -notin $queue.id) {throw 'Applicant not in queue'}
+    Test-Api PUT "leave/$($apply.id)" 409 @{status='withdrawn'}
+    Test-Api PUT "leave/$($apply.id)" 400 @{status='rejected'}
+    Test-Api PUT "leave/$($apply.id)" 204 @{status='approved'}
+    Test-Api PUT "leave/$($apply.id)" 409 @{status='approved'}
+    $client=$applicant
+    $result=Test-Api GET 'leave?scope=self' 200
+    if ($result[0].status -ne 'approved' -or $result[0].reviewer -ne 'E01') {throw 'Missing leave decision'}
+    Test-Api PUT "leave/$($apply.id)" 409 @{status='withdrawn'}
+    $client=$adminClient
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}

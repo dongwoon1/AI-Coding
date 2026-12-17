@@ -1,0 +1,68 @@
+<div class="actions"><a class="back" routerLink="/">← ホーム</a><a class="back" routerLink="/attendance">勤怠管理</a></div>
+<div class="heading">
+ <div><span class="eyebrow">Leave requests</span><h1>休暇申請</h1></div>
+ @if(!review()){<button mat-flat-button [disabled]="busy()||creating()" (click)="create()">＋ 新規申請</button>}
+</div>
+@if(session.profile.value()?.admin){
+<div class="actions">
+<button mat-stroked-button [disabled]="busy()" [attr.aria-pressed]="!review()" (click)="changeScope(false)">自分の申請</button>
+<button mat-stroked-button [disabled]="busy()" [attr.aria-pressed]="review()" (click)="changeScope(true)">承認一覧</button>
+</div>}
+@if(creating()){
+<form class="panel" [formGroup]="draft" (ngSubmit)="submit()">
+<h2>休暇の申請</h2>
+<div class="fields">
+<mat-form-field appearance="outline"><mat-label>区分</mat-label><select matNativeControl formControlName="category">
+<option value="paid">有給休暇</option><option value="special">特別休暇</option><option value="other">その他</option>
+</select></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>開始日</mat-label><input matInput type="date" formControlName="starts"></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>終了日</mat-label><input matInput type="date" formControlName="ends"></mat-form-field>
+</div>
+@if(draft.controls.ends.value < draft.controls.starts.value){<p role="alert">開始日以降の終了日を選択してください。</p>}
+<mat-form-field appearance="outline" style="width:100%"><mat-label>連絡事項（任意）</mat-label><textarea matInput rows="2" maxlength="500" formControlName="note"></textarea></mat-form-field>
+<p class="muted">終日の申請です。自分の申請は別の管理者が承認します。</p>
+<button mat-flat-button [disabled]="busy()||draft.invalid||draft.controls.ends.value < draft.controls.starts.value">申請する</button>
+<button type="button" mat-button [disabled]="busy()" (click)="creating.set(false);error.set('')">キャンセル</button>
+</form>}
+@if(error()){<p role="alert">{{error()}}</p>}
+@if(message()){<p class="success" role="status">{{message()}}</p>}
+<div class="toolbar">
+ <h2>{{review()?'他の社員の申請':'自分の申請履歴'}}</h2>
+ <div class="actions">
+ <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>状態</mat-label><select matNativeControl [formControl]="filters" (change)="apply()">
+ <option value="all">すべて</option><option value="pending">申請中</option><option value="approved">承認済み</option><option value="rejected">差戻し</option><option value="withdrawn">取下げ</option>
+ </select></mat-form-field><button mat-button (click)="apply()">更新</button>
+ </div>
+</div>
+@if(rows.error()){<p role="alert">一覧を読み込めませんでした。</p>}
+@else if(rows.hasValue()){
+ @let list=rows.value();
+ @for(row of list;track row.id){
+ <article class="panel">
+  <div class="toolbar" style="margin-top:0">
+   <span class="tag" [class.idle]="row.status!=='pending'">{{states[row.status]}}</span>
+   <strong>{{row.starts}} ～ {{row.ends}} · {{categories[row.category]}}</strong>
+   <span>{{row.name}} ({{row.employee}})</span>
+  </div>
+  <p class="muted">申請日時 {{row.submitted|date:'yyyy/MM/dd HH:mm':'+0900'}}</p>
+  <p class="note">{{row.note}}</p>
+  @if(row.reviewed){
+    <p class="muted">処理日時 {{row.reviewed|date:'yyyy/MM/dd HH:mm':'+0900'}} · {{row.approver}}</p>
+    <p class="note">{{row.comment}}</p>
+  }@else if(review()){
+    @if(active()===row.id){
+     <mat-form-field appearance="outline" style="width:100%"><mat-label>コメント（差戻しの場合は必須）</mat-label>
+     <textarea matInput [formControl]="comment" rows="2" maxlength="500"></textarea></mat-form-field>
+     <div class="actions">
+     <button mat-flat-button [disabled]="busy()" (click)="decide(row,'approved')">承認する</button>
+     <button mat-stroked-button [disabled]="busy()||!comment.value.trim()" (click)="decide(row,'rejected')">差し戻す</button>
+     <button mat-button [disabled]="busy()" (click)="active.set('')">閉じる</button>
+     </div>
+    }@else{<button mat-stroked-button [disabled]="busy()" (click)="comment.reset();active.set(row.id)">内容を確認</button>}
+  }@else{<button mat-stroked-button [disabled]="busy()" (click)="comment.reset();decide(row,'withdrawn')">申請を取り下げる</button>}
+ </article>
+ }@empty{<p class="panel empty">該当する申請はありません。</p>}
+ <div class="pager"><span>全 {{list[0]?.total??0}} 件</span><div class="actions">
+ <button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">前へ</button>
+ {{page()}} ページ<button mat-stroked-button [disabled]="page()*15>=(list[0]?.total??0)" (click)="page.set(page()+1)">次へ</button></div></div>
+}@else{<p role="status">読み込み中…</p>}

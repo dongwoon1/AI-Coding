@@ -81,3 +81,23 @@ CREATE TABLE IF NOT EXISTS order_cancellations (
  cancelled_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 GRANT SELECT, INSERT ON order_cancellations TO portal_app;
+-- Leave requests and review notes are retained for the employee and reviewers.
+CREATE TABLE IF NOT EXISTS leave_requests (
+ id uuid PRIMARY KEY,
+ employee text NOT NULL REFERENCES employees,
+ category text NOT NULL CHECK(category IN ('paid','special','other')),
+ starts date NOT NULL,
+ ends date NOT NULL CHECK(ends>=starts),
+ note text NOT NULL CHECK(length(note)<=500),
+ submitted timestamptz NOT NULL DEFAULT clock_timestamp(),
+ status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','withdrawn')),
+ reviewer text REFERENCES employees,
+ review_note text CHECK(length(review_note)<=500),
+ reviewed timestamptz,
+ CHECK((status='pending' AND reviewer IS NULL AND reviewed IS NULL)
+    OR (status='withdrawn' AND reviewer=employee AND reviewer IS NOT NULL AND reviewed IS NOT NULL)
+    OR (status IN ('approved','rejected') AND reviewer<>employee AND reviewer IS NOT NULL AND reviewed IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS leave_requests_owner ON leave_requests(employee,starts,ends);
+CREATE INDEX IF NOT EXISTS leave_requests_status ON leave_requests(status,submitted DESC);
+GRANT SELECT,INSERT,UPDATE(status,reviewer,review_note,reviewed) ON leave_requests TO portal_app;
