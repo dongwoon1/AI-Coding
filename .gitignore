@@ -19,3 +19,14 @@ pgpass*
 *.key
 *.pem
 Database/private/
+
+
+test-results/
+playwright-report/
+blob-report/
+*.local.json
+*.local.conf
+*.pw
+*.pgpass
+*.confidential
+*.trace.zip

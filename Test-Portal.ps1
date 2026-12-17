@@ -1,3 +1,4 @@
+param([switch]$Browser)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $root = Join-Path $env:LOCALAPPDATA 'AI-Coding'
@@ -32,6 +33,8 @@ function Set-TestUser($login,$employee,$role) {
 Set-TestUser demo01 E01 admin
 Set-TestUser demo02 E02 staff
 $ErrorActionPreference='Stop'
+$env:ASPNETCORE_WEBROOT=Join-Path $PSScriptRoot 'Front/dist/company-portal/browser'
+$env:LaunchPortal='false'
 $base='http://127.0.0.1:15184'
 $api=Start-Process Back/bin/Debug/net10.0/Portal.exe -ArgumentList '--urls',$base -WindowStyle Hidden -PassThru
 try {
@@ -189,4 +192,19 @@ try {
     $staff=Test-Api POST login 200 @{login='demo02';password=($password+'!')}
     Set-TestUser demo02 E02 staff
     if (Test-Api GET session 200) {throw 'Revoked cookie accepted'}
+    if ($Browser) {
+        if (!(Test-Path "$env:ASPNETCORE_WEBROOT/index.html")) {throw 'Build Angular before browser tests'}
+        $env:ConnectionStrings__Provision=$null
+        $env:ConnectionStrings__Portal=$null
+        $env:PGPASSFILE=$null
+        $env:PORTAL_TEST_PASSWORD=$password
+        Push-Location Front
+        try {
+            & ./node_modules/.bin/playwright.cmd test --workers=1 --reporter=list
+            if ($LASTEXITCODE -ne 0) {throw 'Browser tests failed'}
+        } finally {
+            Pop-Location
+            $env:PORTAL_TEST_PASSWORD=$null
+        }
+    }
 } finally { if (!$api.HasExited) { $api.Kill(); $api.WaitForExit() } }

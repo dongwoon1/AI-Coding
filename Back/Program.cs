@@ -13,6 +13,9 @@ var app = builder.Build();
 
 app.Use(async (context, next) =>
 {
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    context.Response.Headers.XFrameOptions = "DENY";
+    context.Response.Headers.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'";
     context.Response.Headers.CacheControl = "no-store";
     if (context.Request.Method != "GET" && context.Request.Headers["X-Portal-Request"] != "1")
     {
@@ -49,4 +52,19 @@ Attendance.Map(api);
 Dashboard.Map(api);
 app.MapGet("/api/modules", (NpgsqlDataSource db, CancellationToken ct) =>
     PortalDb.Rows(db, "SELECT id, category, name, description FROM modules ORDER BY id", ct));
+if (app.Environment.WebRootPath is { } root && File.Exists(Path.Combine(root, "index.html")))
+{
+    app.UseStaticFiles();
+    app.MapFallback("/api/{**path}", () => Results.NotFound());
+    app.MapFallbackToFile("index.html");
+}
+if (app.Configuration.GetValue<bool>("LaunchPortal"))
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        var url = app.Urls.SingleOrDefault();
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsLoopback && uri.Scheme == "http")
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url!) { UseShellExecute = true });
+    });
+}
 app.Run();

@@ -1,0 +1,98 @@
+import {test,expect,Page} from '@playwright/test';
+import {randomUUID} from 'node:crypto';
+
+const password=process.env.PORTAL_TEST_PASSWORD;
+if(!password) throw new Error('Run via Test-Portal.ps1 -Browser.');
+
+async function login(page:Page,username='demo01'){
+ await page.goto('/');
+ await page.locator('input[formControlName="login"]').fill(username);
+ await page.locator('input[formControlName="password"]').fill(password!);
+ await page.getByRole('button',{name:'ログイン',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'業務メニュー'})).toBeVisible();
+}
+function field(page:Page,key:string){return page.locator('[formControlName="'+key+'"]');}
+function button(page:Page,name:string){return page.getByRole('button',{name,exact:true});}
+const code='X'+randomUUID().slice(0,8);
+
+test('dashboard, working routes, responsive layout and logout',async({page},info)=>{
+ const errors:string[]=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160));});
+ await page.goto('/');
+ await expect(button(page,'ログイン')).toBeVisible();
+ await page.screenshot({path:info.outputPath('login.png')});
+ await login(page);
+ await expect(page.locator('.cards a')).toHaveCount(8);
+ await expect(page.locator('.metrics a')).toHaveCount(4);
+ await page.screenshot({path:info.outputPath('dashboard.png')});
+ await page.locator('.metrics a').first().click();
+ await expect(field(page,'status')).toHaveValue('open');
+ await expect(page.locator('table')).toBeVisible();
+ for(const route of ['partners','employees','departments','items','warehouses','orders','purchases','production','inventory','movements','attendance','accounts']){
+   await page.goto('/'+route);
+   await expect(page.locator('table').first()).toBeVisible();
+   await expect(page.locator('[role="alert"]')).toHaveCount(0);
+   await page.setViewportSize({width:390,height:844});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth),route).toBeLessThanOrEqual(390);
+ }
+ await page.goto('/');
+ await expect(page.locator('.cards a')).toHaveCount(8);
+ await page.screenshot({path:info.outputPath('mobile.png'),fullPage:true});
+ await button(page,'ログアウト').click();
+ await expect(button(page,'ログイン')).toBeVisible();
+ expect(errors).toEqual([]);
+});
+
+test('partner registration, order, production receipt and shipment',async({page})=>{
+ page.on('dialog',dialog=>dialog.accept());
+ await login(page);
+ await page.locator('a[href="/partners"]').first().click();
+ await button(page,'＋ 新規登録').click();
+ await field(page,'code').fill(code);
+ await field(page,'name').fill('試験取引先 '+code);
+ await button(page,'保存').click();
+ await expect(page.locator('.success')).toContainText(code);
+ await page.goto('/orders');
+ await button(page,'＋ 受注登録').click();
+ await field(page,'code').fill(code);
+ await field(page,'partner').selectOption(code);
+ await field(page,'item').selectOption('I01');
+ await field(page,'quantity').fill('2');
+ await field(page,'unitPrice').fill('45.5');
+ await button(page,'登録する').click();
+ await expect(page.locator('.success')).toContainText(code);
+ await expect(page.locator('td.detail')).toContainText('91');
+ await page.getByRole('link',{name:'製造指示',exact:true}).click();
+ await expect(field(page,'order')).toHaveValue(code);
+ await field(page,'code').fill('J'+code);
+ await button(page,'登録する').click();
+ await button(page,'完了・入庫').click();
+ await field(page,'warehouse').selectOption('W01');
+ await button(page,'在庫に反映').click();
+ await expect(page.locator('.success')).toContainText('製造完了');
+ await page.goto('/orders');
+ await field(page,'q').fill(code);
+ await button(page,'検索').click();
+ await expect(page.locator('tbody>tr')).toHaveCount(1);
+ await button(page,'明細').click();
+ await button(page,'出荷').click();
+ await field(page,'warehouse').selectOption('W01');
+ await button(page,'在庫に反映').click();
+ await expect(page.locator('td .tag')).toHaveText('完了');
+ await page.goto('/movements');
+ await page.getByRole('searchbox').fill(code);
+ await button(page,'検索').click();
+ await expect(page.locator('tbody>tr')).toHaveCount(2);
+});
+
+test('staff cannot administer users or submit business changes',async({page})=>{
+ await login(page,'demo02');
+ await expect(page.locator('.cards a')).toHaveCount(7);
+ await page.goto('/accounts');
+ await expect(page.getByRole('heading',{name:'自分のパスワードを変更'})).toBeVisible();
+ await expect(page.locator('table')).toHaveCount(0);
+ await page.goto('/partners');
+ await expect(page.locator('table')).toBeVisible();
+ await expect(button(page,'＋ 新規登録')).toHaveCount(0);
+});

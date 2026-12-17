@@ -8,7 +8,7 @@
 </div>
 @if(open()){<portal-movement (closed)="open.set(false)" (posted)="posted($event)"/>}
 @if(message()){<p role="status" class="success">{{message()}}</p>}
-<form class="actions" (ngSubmit)="apply()">
+<form class="actions" (submit)="$event.preventDefault();apply()">
 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{history?'倉庫・品目・理由・番号':'倉庫・品目'}}</mat-label><input type="search" maxlength="100" matInput [formControl]="search"></mat-form-field>
 <button mat-flat-button>検索</button><button mat-button type="button" (click)="search.reset();apply()">クリア</button></form>
 @if(rows.error()){<p role="alert">読み込みに失敗しました。<button mat-button (click)="rows.reload()">再試行</button></p>}
