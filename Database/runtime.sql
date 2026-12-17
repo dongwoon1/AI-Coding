@@ -61,3 +61,15 @@ CREATE TABLE IF NOT EXISTS directory_history (
 );
 CREATE INDEX IF NOT EXISTS directory_history_lookup ON directory_history(kind,code,revision DESC);
 GRANT SELECT, INSERT ON directory_history TO portal_app;
+-- Inspection entries are immutable. A new decision supersedes earlier checks for a job.
+CREATE TABLE IF NOT EXISTS inspections (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ job text NOT NULL REFERENCES production_jobs,
+ heat text NOT NULL CHECK(length(heat) BETWEEN 1 AND 48),
+ verdict text NOT NULL CHECK(verdict IN ('hold','pass')),
+ note text NOT NULL CHECK(length(note) BETWEEN 1 AND 1000),
+ inspector text NOT NULL REFERENCES employees,
+ inspected_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS inspections_job ON inspections(job,id DESC);
+GRANT SELECT,INSERT ON inspections TO portal_app;

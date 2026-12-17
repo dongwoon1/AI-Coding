@@ -10,7 +10,7 @@ import {Session} from './session';
 import {Movement} from './movement';
 
 interface Stock {
-  id?:string;item:string;name:string;location:string;warehouse:string;quantity:number;threshold:number|null;unit:string;total:number;
+  id?:string;heat?:string;item:string;name:string;location:string;warehouse:string;quantity:number;threshold:number|null;unit:string;total:number;
   delta:number;balance:number;posted:string;reason:string;employee:string;reference?:string;line?:number;job?:string;
 }
 

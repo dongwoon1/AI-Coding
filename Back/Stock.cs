@@ -32,10 +32,11 @@ internal static class Stock
             """;
         const string movements = """
             SELECT s.id,s.posted_at AS posted,s.warehouse,w.name AS location,s.item,i.name,i.unit,
-              s.delta,s.balance,s.reason,s.employee,s.order_code AS reference,s.line_no AS line,s.job,
+              s.delta,s.balance,s.reason,s.employee,q.heat,s.order_code AS reference,s.line_no AS line,s.job,
               count(*) OVER() AS total
             FROM stock_movements s JOIN warehouses w ON s.warehouse=w.code JOIN items i ON s.item=i.code
-            WHERE strpos(lower(concat_ws(' ',w.name,w.code,i.name,i.code,s.reason,s.order_code,s.job)),lower($1))>0
+            LEFT JOIN LATERAL (SELECT heat FROM inspections WHERE job=s.job ORDER BY id DESC LIMIT 1) q ON true
+            WHERE strpos(lower(concat_ws(' ',w.name,w.code,i.name,i.code,s.reason,s.order_code,s.job,q.heat)),lower($1))>0
             ORDER BY s.posted_at DESC,s.id LIMIT 15 OFFSET $2
             """;
         var offset=((page??1)-1)*15;
@@ -81,6 +82,10 @@ internal static class Stock
         }
         if (input.Job != null)
         {
+            await Quality.LockJob(conn,tx,input.Job,ct);
+            await using var verdict=new NpgsqlCommand("SELECT verdict FROM inspections WHERE job=$1 ORDER BY id DESC LIMIT 1",conn,tx);
+            verdict.Parameters.AddWithValue(input.Job);
+            if (await verdict.ExecuteScalarAsync(ct) is "hold") return Results.Conflict();
             await using var check = new NpgsqlCommand("""
                 SELECT 1 FROM production_jobs WHERE code=$1 AND product=$2 AND quantity=$3
                 """,conn,tx);

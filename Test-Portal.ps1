@@ -132,7 +132,24 @@ try {
     $open=Test-Api GET "production?status=open&q=$uid" 200
     if ($open.code -ne $uid) {throw 'Missing job'}
     $move=@{id=[guid]::NewGuid();warehouse=$uid;item='I01';delta=1.25;reason='Job completed';job=$uid}
+    $check=@{heat='H'+$uid;verdict='hold';note='Check dimensions';previous=0}
+    $path="production/$uid/inspections"
+    Test-Api POST $path 400 @{}
+    $hold=Test-Api POST $path 201 $check
+    Test-Api POST movements 409 $move
+    $held=Test-Api GET "production?status=hold&q=$uid" 200
+    if ($held.heat -ne $check.heat) {throw 'Held job missing'}
+    $check.verdict='pass'
+    Test-Api POST $path 409 $check
+    $check.previous=$hold.id
+    $pass=Test-Api POST $path 201 $check
+    $audit=Test-Api GET $path 200
+    if ($audit.Count -ne 2 -or $audit[0].verdict -ne 'pass') {throw 'Inspection history lost'}
     $first=Test-Api POST movements 200 $move
+    $check.previous=$pass.id
+    Test-Api POST $path 409 $check
+    $trace=Test-Api GET "movements?q=H$uid" 200
+    if ($trace.job -ne $uid) {throw 'Heat trace lost'}
     if ($first.balance -ne 1.25) {throw 'Job not posted'}
     $move.id=[guid]::NewGuid()
     Test-Api POST movements 409 $move
@@ -202,6 +219,7 @@ try {
     Test-Api POST orders 403 $order
     Test-Api POST movements 403 $move
     Test-Api POST production 403 $job
+    Test-Api POST $path 403 $check
     Test-Api GET 'attendance?month=2026-12&employee=E01' 403
     $active=Test-Api GET 'attendance/current' 200
     if ($active) {$null=Test-Api POST attendance/end 200 @{}}

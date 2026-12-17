@@ -48,6 +48,7 @@ DirectoryApi.Map(api);
 Orders.Map(api);
 Stock.Map(api);
 Production.Map(api);
+Quality.Map(api);
 Attendance.Map(api);
 Dashboard.Map(api);
 app.MapGet("/api/modules", (NpgsqlDataSource db, CancellationToken ct) =>

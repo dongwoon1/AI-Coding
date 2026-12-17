@@ -1,3 +1,4 @@
+import {InspectionPanel} from './inspection';
 import {Component,inject,signal} from '@angular/core';
 import {DatePipe,DecimalPipe} from '@angular/common';
 import {HttpClient,httpResource} from '@angular/common/http';
@@ -12,11 +13,11 @@ import type {Choice} from './directory';
 import {tokyoDate} from './dates';
 
 interface Job {
- code:string;reference:string|null;line:number|null;product:string;name:string;unit:string;
+ code:string;heat:string|null;verdict:string|null;reference:string|null;line:number|null;product:string;name:string;unit:string;
  quantity:number;due:string;completed:string|null;warehouse:string|null;total:number;
 }
 @Component({
- imports:[DecimalPipe,DatePipe,RouterLink,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule,Movement],
+ imports:[InspectionPanel,DecimalPipe,DatePipe,RouterLink,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule,Movement],
  templateUrl:'./production.html'
 })
 export class Production {
@@ -32,6 +33,8 @@ export class Production {
  readonly items=httpResource<Choice[]>(()=>this.open()?'/api/choices/items':undefined);
  readonly error=signal('');
  readonly message=signal('');
+ readonly inspecting=signal<Job|null>(null);
+ inspect(job:Job){this.inspecting.set(job);window.scrollTo({top:0,behavior:'smooth'});}
  readonly completion=signal<Source|null>(null);
  readonly today=tokyoDate();
  private readonly codeRule=Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/);
