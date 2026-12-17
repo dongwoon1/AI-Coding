@@ -1,0 +1,36 @@
+<a class="back" routerLink="/">← ホーム</a>
+<div class="heading"><h1>アカウント管理</h1>
+@if(session.profile.value()?.admin){<button mat-flat-button (click)="creating.set(!creating())">{{creating()?'閉じる':'＋ 社員アカウント'}}</button>}
+</div>
+@if(error()){<p role="alert">{{error()}}</p>}
+@if(message()){<p role="status" class="success">{{message()}}</p>}
+@if(creating()){
+<form class="panel" [formGroup]="create" (ngSubmit)="add()">
+ <h2>社員アカウントの登録</h2>
+ <div class="fields">
+ <mat-form-field appearance="outline"><mat-label>ログインID</mat-label><input matInput formControlName="login" autocomplete="off"><mat-hint>英数字と . _ - で2～64文字</mat-hint></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>社員コード</mat-label><input matInput formControlName="employee"></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>初期パスワード</mat-label><input matInput type="password" autocomplete="new-password" formControlName="password"><mat-hint>12～128文字</mat-hint></mat-form-field>
+ </div><button mat-flat-button [disabled]="busy()||create.invalid">登録する</button>
+</form>
+}
+@if(accounts.error()){<p role="alert">取得できませんでした。<button mat-button (click)="accounts.reload()">再試行</button></p>}
+@if(accounts.hasValue()){
+<div class="scroll"><table>
+<thead><tr><th>ログインID</th><th>社員コード</th><th>氏名</th><th>権限</th><th>状態</th><th>操作</th></tr></thead>
+<tbody>
+@for(row of accounts.value();track row.login){
+<tr><td>{{row.login}}</td><td>{{row.employee}}</td><td>{{row.name}}</td><td>{{row.admin?'管理者':'社員'}}</td>
+<td><span class="tag" [class.idle]="!row.enabled">{{row.configured?(row.enabled?'有効':'無効'):'初期設定待ち'}}</span></td>
+<td>@if(!row.admin && row.configured){<button mat-stroked-button [disabled]="busy()" (click)="toggle(row)">{{row.enabled?'無効にする':'有効にする'}}</button>}@else{—}</td></tr>
+}
+</tbody></table></div>
+}
+<form class="panel" [formGroup]="change" (ngSubmit)="update()">
+<h2>自分のパスワードを変更</h2>
+<div class="fields">
+<mat-form-field appearance="outline"><mat-label>現在のパスワード</mat-label><input matInput type="password" autocomplete="current-password" formControlName="current"></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>新しいパスワード</mat-label><input matInput type="password" autocomplete="new-password" formControlName="password"><mat-hint>12～128文字</mat-hint></mat-form-field>
+</div><p class="muted">変更後、すべての端末で再ログインが必要です。</p>
+<button mat-flat-button [disabled]="busy()||change.invalid">変更してログアウト</button>
+</form>

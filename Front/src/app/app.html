@@ -1,29 +1,39 @@
-<header><strong>Company Portal</strong>　 /　 ホーム</header>
-<main>
-  <section>
-    <div><small>WORKSPACE</small><h1>業務メニュー</h1></div>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>業務名・分類で検索</mat-label>
-      <input matInput type="search" [formControl]="search">
-    </mat-form-field>
-  </section>
-  @if (modules.error()) {
-    <p role="alert">メニューを取得できませんでした。
-      <button mat-stroked-button (click)="modules.reload()">再試行</button>
-    </p>
-  } @else if (modules.isLoading()) {
-    <p role="status">読み込み中…</p>
-  } @else {
-    <p role="status">{{ results().length }} 件</p>
-    <div class="grid">
-      @for (item of results(); track item.name) {
-        <article>
-          <span>準備中</span><small>{{ item.category }}</small>
-          <h2>{{ item.name }}</h2>{{ item.description }}
-        </article>
-      } @empty {
-        <p>該当する業務はありません。</p>
-      }
-    </div>
+<header>
+  <a routerLink="/" class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="#5ee1bf" d="M1 8 16 0l15 8-15 8zM1 14l15 8 15-8v6l-15 8L1 20z"/>
+  </svg>Company Portal</a>
+  @if(session.profile.hasValue() && session.profile.value(); as user){
+    <div class="account"><a style="color:inherit" routerLink="/accounts">{{user.login}} · {{user.admin?'管理者':'社員'}}</a>
+    <button type="button" (click)="logout()">ログアウト</button></div>
   }
-</main>
+</header>
+@if(error()){<p class="alert" role="alert">{{error()}}</p>}
+@if(session.profile.error()){
+  <div class="loading" role="alert">接続できませんでした。<button mat-button (click)="session.profile.reload()">再試行</button></div>
+} @else if(session.profile.isLoading()){
+  <div class="loading" role="status">接続中…</div>
+} @else if(session.profile.value()){
+  <main><router-outlet/></main>
+} @else {
+  <div class="signin">
+    <div class="intro">
+      <small>STEEL OPERATIONS</small>
+      <h1>社内ポータル</h1>
+      <p>受発注・生産・人事の業務をひとつの場所で。</p>
+      <svg viewBox="0 0 460 180" aria-hidden="true">
+        <defs><pattern id="lines" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0H12V12" fill="none" stroke="#ffffff" opacity=".13"/></pattern></defs>
+        <path fill="url(#lines)" d="M0 0H460V180H0Z"/>
+        <g stroke="#83e3d3" stroke-width="1.5" fill="#113355">
+          <path d="M16 155V84L86 50V84L156 50V84L226 50V155ZM226 155V104H428V155ZM270 104V29H290V104M315 104V8H335V104M360 104V53H380V104"/>
+          <path d="M0 155H460M24 106H210M24 118H210M24 130H210M244 155V121H309V155M329 155V121H401V155M270 42H290M315 23H335M360 66H380"/>
+        </g>
+      </svg>
+    </div>
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <h2>ログイン</h2>
+      <mat-form-field appearance="outline"><mat-label>ログインID</mat-label><input matInput formControlName="login" autocomplete="username" maxlength="64"><mat-error>IDを入力してください。</mat-error></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>パスワード</mat-label><input matInput type="password" formControlName="password" autocomplete="current-password" maxlength="128"><mat-error>パスワードを入力してください。</mat-error></mat-form-field>
+      <button mat-flat-button [disabled]="busy()">{{busy()?'確認中…':'ログイン'}}</button>
+    </form>
+  </div>
+}

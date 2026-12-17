@@ -47,5 +47,5 @@ if (!(Test-Path $runtime)) {
 }
 $env:PORTAL_DB_KEY = (Get-Content $runtime -Raw).Trim().Split(':')[-1]
 try {
-    Invoke-PgTool psql ($conn + @('-d','company_portal','-1','-f',"$PSScriptRoot\runtime.sql"))
+    Invoke-PgTool psql ($conn + @('-d','company_portal','-1','-f',"$PSScriptRoot\role.sql",'-f',"$PSScriptRoot\runtime.sql"))
 } finally { $env:PORTAL_DB_KEY = $null }

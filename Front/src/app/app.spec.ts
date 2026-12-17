@@ -1,34 +1,25 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { portalInterceptor } from './session';
 import { App } from './app';
 
-function setup() {
-  TestBed.configureTestingModule({providers: [provideHttpClient(), provideHttpClientTesting()]});
-  const fixture = TestBed.createComponent(App);
-  fixture.detectChanges();
-  const request = TestBed.inject(HttpTestingController).expectOne('/api/modules');
-  expect(request.request.method).toBe('GET');
-  return {fixture, request};
-}
-
-it('filters modules and restores all entries for whitespace', async () => {
-  const {fixture, request} = setup();
-  request.flush([{name:'製造管理',category:'生産',description:'工程'}]);
-  await fixture.whenStable();
-  const app = fixture.componentInstance;
-  for (const term of ['', ' 製造 ', '生産', '工程', '  ']) {
-    app.search.setValue(term);
-    expect(app.results()).toHaveLength(1);
-  }
-  app.search.setValue('<script>');
-  expect(app.results()).toHaveLength(0);
-});
-
-it('offers retry on server failure', async () => {
-  const {fixture, request} = setup();
-  request.flush(null, {status: 500, statusText: 'Error'});
-  await fixture.whenStable();
-  fixture.detectChanges();
-  expect(fixture.nativeElement.textContent).toContain('再試行');
+it('requires credentials and handles a login failure', async ()=>{
+ TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(withInterceptors([portalInterceptor])),provideHttpClientTesting()]});
+ const fixture=TestBed.createComponent(App);
+ const http=TestBed.inject(HttpTestingController);
+ fixture.detectChanges();
+ http.expectOne('/api/session').flush(null);
+ await fixture.whenStable();
+ const app=fixture.componentInstance;
+ app.submit();
+ http.expectNone('/api/login');
+ app.form.setValue({login:'unknown',password:'bad'});
+ app.submit();
+ const request=http.expectOne('/api/login');
+ expect(request.request.headers.get('X-Portal-Request')).toBe('1');
+ request.flush(null,{status:401,statusText:'Unauthorized'});
+ expect(app.error()).toContain('正しくありません');
+ http.verify();
 });

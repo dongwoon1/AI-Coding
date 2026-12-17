@@ -1,11 +1,20 @@
-header { background: #112e49; color: white; padding: 20px 6%; }
-strong { border-left: 5px solid #52d3c1; padding-left: 12px; font-size: 20px; }
-main { width: 88%; max-width: 1160px; margin: 6vh auto; }
-section { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px; }
-mat-form-field { width: min(100%, 320px); }
-small { color: #006b67; font-weight: bold; letter-spacing: .12em; }
-h1 { margin: 5px 0; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); gap: 18px; }
-article { padding: 24px; background: white; border: 1px solid #dde5ee; border-radius: 12px; color: #52677a; font-size: 14px; }
-span { float: right; background: #eef2f7; padding: 3px 10px; border-radius: 15px; font-size: 12px; }
-h2 { margin: 26px 0 8px; color: #142e49; }
+header,.brand,.account{display:flex;align-items:center;gap:14px}
+header{background:#102c49;color:white;padding:14px 6%;justify-content:space-between;flex-wrap:wrap}
+.brand{font:700 19px system-ui;text-decoration:none;color:inherit;letter-spacing:-.5px}
+.account{font-size:14px}
+.account button{background:none;color:white;padding:8px 14px;border:1px solid #93a4b8;border-radius:8px;cursor:pointer}
+.account button:hover{background:#204769}
+main,.alert{width:90%;max-width:1200px;margin:32px auto}
+.alert,.loading{text-align:center;padding:14px;background:#fff}
+.alert{color:#a32222}
+.signin{display:grid;grid-template-columns:1.25fr 1fr;background:white;max-width:960px;width:90%;margin:10vh auto;border-radius:20px;overflow:hidden;box-shadow:0 18px 50px #153d6617}
+.intro,form{padding:clamp(25px,5vw,56px)}
+.intro{background:linear-gradient(145deg,#123c62,#0c233d);color:white}
+small{color:#79e6d0;font-weight:bold;letter-spacing:.16em}
+h1{font-size:clamp(26px,4vw,38px);margin:20px 0 4px}
+.intro p{color:#d5e7f9;line-height:1.8}
+.intro svg{display:block;margin-top:52px;width:100%}
+form{display:flex;flex-direction:column;justify-content:center;gap:12px}
+h2{margin:0 0 20px}
+form button{height:46px}
+@media(max-width:740px){.signin{grid-template-columns:1fr;margin:5vh auto}.intro svg{display:none}.intro p{margin-bottom:0}header{gap:10px}.account{margin-left:auto}}

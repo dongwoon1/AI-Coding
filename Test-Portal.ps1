@@ -1,0 +1,85 @@
+$ErrorActionPreference='Stop'
+Set-Location $PSScriptRoot
+$root = Join-Path $env:LOCALAPPDATA 'AI-Coding'
+$psql = "$env:ProgramFiles\PostgreSQL\17\bin\psql.exe"
+$env:PGPASSFILE = "$root\pgpass.conf"
+$env:PGCLIENTENCODING = 'UTF8'
+$target = 'portal_integration'
+$conn = @('-X','-w','-h','127.0.0.1','-p','55432','-U','portal_owner','-v','ON_ERROR_STOP=1')
+function Invoke-TestSql([string]$sql) {
+    $out = & $psql @conn -d $target -At -c $sql
+    if ($LASTEXITCODE -ne 0) { throw "SQL failed" }
+    return $out
+}
+$exists = & $psql @conn -d postgres -At -c "SELECT 1 FROM pg_database WHERE datname='portal_integration'"
+if ($LASTEXITCODE -ne 0) { throw 'Cannot check local database' }
+if (!$exists) {
+    & $psql @conn -d postgres -c 'CREATE DATABASE portal_integration'
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot create test database' }
+}
+$env:PGOPTIONS='-c client_min_messages=warning'
+$appPassword=(Get-Content "$root\runtime.conf" -Raw).Trim().Split(':')[-1]
+& $psql @conn -d $target -1 -q -f Database/schema.sql -f Database/seed.sql -f Database/runtime.sql
+if ($LASTEXITCODE -ne 0) {throw 'Test schema failed'}
+$env:ConnectionStrings__Portal="Host=127.0.0.1;Port=55432;Database=$target;Username=portal_app;Password=$appPassword"
+$env:ConnectionStrings__Provision="Host=127.0.0.1;Port=55432;Database=$target;Username=portal_owner;Passfile=$env:PGPASSFILE"
+$appPassword=$null
+$password=[guid]::NewGuid().ToString()
+function Set-TestUser($login,$employee,$role) {
+    @($password,$password) | & Back/bin/Debug/net10.0/Portal.exe provision $login $employee $role
+    if ($LASTEXITCODE -ne 0) {throw 'Test account failed'}
+}
+Set-TestUser demo01 E01 admin
+Set-TestUser demo02 E02 staff
+$ErrorActionPreference='Stop'
+$base='http://127.0.0.1:15184'
+$api=Start-Process Back/bin/Debug/net10.0/Portal.exe -ArgumentList '--urls',$base -WindowStyle Hidden -PassThru
+try {
+    for ($i=0; $i -lt 25; $i++) {
+        if ($api.HasExited) {throw "API failed to start"}
+        try { $menus=Invoke-RestMethod "$base/api/modules" -TimeoutSec 3; break } catch { Start-Sleep -Milliseconds 400 }
+    }
+    if ($menus.Count -ne 8 -or $menus[0].id -ne 1) { throw 'Unexpected module list' }
+    Write-Host "Database modules: $($menus.Count)"
+
+    $client = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    function Test-Api($method,$path,$status,$data=$null) {
+        $request = @{
+            Method=$method; Uri="$base/api/$path"; WebSession=$client
+            Headers=@{'X-Portal-Request'='1'}; SkipHttpErrorCheck=$true; TimeoutSec=10
+        }
+        if ($null -ne $data) {
+            $request.ContentType='application/json; charset=utf-8'
+            $request.Body=($data | ConvertTo-Json -Depth 8)
+        }
+        $response=Invoke-WebRequest @request
+        if ($response.StatusCode -ne $status) {throw "$method $path expected $status received $($response.StatusCode): $($response.Content)"}
+        Write-Host "$method $path $status"
+        if ($response.StatusCode -lt 400 -and $response.Content) {return ($response.Content | ConvertFrom-Json)}
+    }
+    $headersCheck=Invoke-WebRequest "$base/api/logout" -Method Post -SkipHttpErrorCheck
+    if ($headersCheck.StatusCode -ne 403) {throw 'Missing request header accepted'}
+    Test-Api POST login 400 @{}
+    Test-Api POST login 401 @{login='demo01'; password='bad'}
+    $user=Test-Api POST login 200 @{login='demo01'; password=$password}
+    if (!$user.admin -or (Test-Api GET session 200).employee -ne 'E01') {throw 'Session failed'}
+    $accounts=Test-Api GET accounts 200
+    if ($accounts[0].PSObject.Properties.Name -contains 'password_hash') {throw 'Exposed hash'}
+    Test-Api PUT accounts/demo01/enabled 400 @{enabled=$false}
+    Test-Api PUT accounts/demo02/enabled 204 @{enabled=$false}
+    Test-Api PUT accounts/demo02/enabled 204 @{enabled=$true}
+    Test-Api POST accounts 400 @{login='x';password='short'}
+    Test-Api POST accounts 409 @{login='demo01';employee='E01';password=$password}
+    Test-Api PUT password 400 @{current=$password;password=$password}
+    Test-Api POST logout 204
+    if (Test-Api GET session 200) {throw 'Logged out user still present'}
+    $staff=Test-Api POST login 200 @{login='demo02'; password=$password}
+    if ($staff.admin) {throw 'Wrong staff role'}
+    Test-Api GET accounts 403
+    Test-Api PUT accounts/demo01/enabled 403 @{enabled=$false}
+    Test-Api PUT password 204 @{current=$password; password=($password+'!')}
+    if (Test-Api GET session 200) {throw 'Password session still valid'}
+    $staff=Test-Api POST login 200 @{login='demo02';password=($password+'!')}
+    Set-TestUser demo02 E02 staff
+    if (Test-Api GET session 200) {throw 'Revoked cookie accepted'}
+} finally { if (!$api.HasExited) { $api.Kill(); $api.WaitForExit() } }
