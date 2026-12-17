@@ -31,3 +31,4 @@ tbody tr:hover{background:#f6fbfb}
 .empty{text-align:center;padding:44px 8px;color:#496178}
 a.back{display:inline-block;text-decoration:none;font-weight:600;font-size:14px}
 @media(max-width:560px){.toolbar mat-form-field{width:100%}.panel{padding:14px}.heading h1{margin-bottom:8px}th,td{padding:12px}}
+@media print{body{background:white}app-root>header .account{display:none!important}app-root>header{color:#142e49!important;background:white!important}app-root>main{margin:8px auto!important;width:100%!important}}

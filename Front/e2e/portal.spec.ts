@@ -136,3 +136,17 @@ test('cancel an untouched purchase while retaining its details', async({page})=>
  await expect(page.locator('td.detail')).toContainText('1,800');
  await expect(button(page,'入荷')).toHaveCount(0);
 });
+test('monthly totals, partner breakdown and downloadable CSV', async({page})=>{
+ await login(page);
+ await page.getByRole('link',{name:'月次レポート'}).click();
+ await page.locator('input[type=month]').fill('2026-12');
+ await button(page,'表示').click();
+ await expect(page.locator('tbody tr')).toHaveCount(31);
+ await button(page,'取引先別').click();
+ await expect(page.locator('tbody')).toContainText('P01');
+ const download=page.waitForEvent('download');
+ await page.getByRole('link',{name:'CSVを保存'}).click();
+ expect((await download).suggestedFilename()).toBe('partners-2026-12.csv');
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

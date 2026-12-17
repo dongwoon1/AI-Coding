@@ -51,6 +51,7 @@ Production.Map(api);
 Quality.Map(api);
 Attendance.Map(api);
 Dashboard.Map(api);
+Reports.Map(api);
 app.MapGet("/api/modules", (NpgsqlDataSource db, CancellationToken ct) =>
     PortalDb.Rows(db, "SELECT id, category, name, description FROM modules ORDER BY id", ct));
 if (app.Environment.WebRootPath is { } root && File.Exists(Path.Combine(root, "index.html")))

@@ -227,6 +227,19 @@ try {
     $move.id=[guid]::NewGuid()
     $move.delta=-1
     Test-Api POST movements 409 $move
+    Test-Api GET 'reports/daily?month=2026-13' 400
+    $daily=Test-Api GET 'reports/daily?month=2026-12' 200
+    $partners=Test-Api GET 'reports/partners?month=2026-12' 200
+    if ($daily.Count -ne 31 -or $daily[0].sales -lt 1 -or 'P01' -notin $partners.code) {throw 'Invalid monthly report'}
+    $testPartner=@{code=('R'+$uid);name='=TEST,"Co"'}
+    $null=Test-Api POST directory/partners 201 $testPartner
+    $order.code='R'+$uid
+    $order.partner=$testPartner.code
+    $null=Test-Api POST orders 201 $order
+    $csv=Invoke-WebRequest "$base/api/reports/partners?month=2026-12&csv=true" -WebSession $client
+    $rows=([Text.Encoding]::UTF8.GetString($csv.RawContentStream.ToArray()).TrimStart([char]0xFEFF)) | ConvertFrom-Csv
+    $match=$rows | Where-Object {$_.'取引先コード' -eq $testPartner.code}
+    if ($match.'取引先名' -ne ("'"+$testPartner.name) -or [decimal]$match.'受注額' -ne 17) {throw 'Invalid CSV'}
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}
@@ -254,6 +267,7 @@ try {
     $records=Test-Api GET "attendance?month=$month" 200
     if ('E01' -in $records.employee -or 'E02' -notin $records.employee) {throw 'Attendance isolation failed'}
     Test-Api POST announcements 403 @{title='No';body='No'}
+    Test-Api GET 'reports/daily?month=2026-12' 403
     Test-Api GET accounts 403
     Test-Api PUT accounts/demo01/enabled 403 @{enabled=$false}
     Test-Api PUT password 204 @{current=$password; password=($password+'!')}

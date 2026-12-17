@@ -1,0 +1,13 @@
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.summary .panel{margin:0}
+.summary strong{display:block;font-size:clamp(18px,2vw,26px);margin-top:10px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.toolbar h2{margin:0}
+.chart{display:flex;overflow-x:auto;gap:4px}
+.day{flex:1;min-width:24px;text-align:center;color:#52677e}
+.bars{height:180px;display:flex;gap:2px;align-items:end;justify-content:center;border-bottom:1px solid #65768b;background:repeating-linear-gradient(#dee6ec 0 1px,transparent 1px 25%)}
+.bars i{background:#08706a;width:38%;max-width:16px}
+.bars i+i{background:#4f74b0}
+.sold{color:#08706a}.bought{color:#405f96}
+[aria-pressed=true]{background:#e1f6f1}
+@media(max-width:900px){.summary{grid-template-columns:1fr 1fr}}
+@media print{.toolbar button,.toolbar a,.heading form,.back{display:none}.chart,.scroll{overflow:visible}.day{min-width:0}.bars{print-color-adjust:exact}th,td{padding:6px;font-size:9pt}.panel{break-inside:avoid}.summary{grid-template-columns:repeat(4,1fr)}}

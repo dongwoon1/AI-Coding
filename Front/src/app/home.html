@@ -1,6 +1,6 @@
 <section class="heading">
  <div><span class="eyebrow">{{today}}</span><h1>ホーム</h1></div>
- <portal-punch/>
+ <div class="actions">@if(session.profile.value()?.admin){<a mat-stroked-button routerLink="/reports">月次レポート</a>}<portal-punch/></div>
 </section>
 @if(summary.error()){<p role="alert">集計を取得できません。<button mat-button (click)="summary.reload()">再試行</button></p>}
 @else if(summary.hasValue() && summary.value()[0];as stats){
