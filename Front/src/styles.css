@@ -1,0 +1,8 @@
+@import '@angular/material/prebuilt-themes/azure-blue.css';
+
+body {
+  margin: 0;
+  background: #f3f6fa;
+  color: #142e49;
+  font-family: "Yu Gothic UI", sans-serif;
+}

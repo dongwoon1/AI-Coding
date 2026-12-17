@@ -1,0 +1,29 @@
+<header><strong>Company Portal</strong>　 /　 ホーム</header>
+<main>
+  <section>
+    <div><small>WORKSPACE</small><h1>業務メニュー</h1></div>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>業務名・分類で検索</mat-label>
+      <input matInput type="search" [formControl]="search">
+    </mat-form-field>
+  </section>
+  @if (modules.error()) {
+    <p role="alert">メニューを取得できませんでした。
+      <button mat-stroked-button (click)="modules.reload()">再試行</button>
+    </p>
+  } @else if (modules.isLoading()) {
+    <p role="status">読み込み中…</p>
+  } @else {
+    <p role="status">{{ results().length }} 件</p>
+    <div class="grid">
+      @for (item of results(); track item.name) {
+        <article>
+          <span>準備中</span><small>{{ item.category }}</small>
+          <h2>{{ item.name }}</h2>{{ item.description }}
+        </article>
+      } @empty {
+        <p>該当する業務はありません。</p>
+      }
+    </div>
+  }
+</main>

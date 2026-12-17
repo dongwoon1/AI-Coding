@@ -1,0 +1,38 @@
+$ErrorActionPreference = 'Stop'
+$bin = Join-Path $env:ProgramFiles 'PostgreSQL\17\bin'
+$root = Join-Path $env:LOCALAPPDATA 'AI-Coding'
+$data = Join-Path $root 'pgdata'
+$env:PGPASSFILE = Join-Path $root 'pgpass.conf'
+$env:PGCLIENTENCODING = 'UTF8'
+$env:PGPASSWORD = $null
+function Invoke-PgTool($tool, [string[]]$params) {
+    & (Join-Path $bin "$tool.exe") @params
+    if ($LASTEXITCODE -ne 0) { throw "$tool failed: $LASTEXITCODE" }
+}
+if (!(Test-Path "$bin\initdb.exe")) { throw 'Install PostgreSQL 17 first.' }
+if (!(Test-Path $root)) {
+    New-Item -ItemType Directory $root | Out-Null
+    $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    icacls.exe $root /inheritance:r /grant:r "*$($sid):(OI)(CI)F" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot secure database directory.' }
+}
+if (!(Test-Path "$data\PG_VERSION")) {
+    if ((Test-Path $data) -or (Test-Path $env:PGPASSFILE)) { throw 'Incomplete setup. Check local data folder.' }
+    $bytes = New-Object byte[] 32
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $pw = [Convert]::ToBase64String($bytes)
+    $tmp = Join-Path $root 'init.pw'
+    try {
+        Set-Content $tmp $pw -Encoding Ascii
+        Invoke-PgTool initdb @('-D',$data,'-U','portal_owner','-A','scram-sha-256',"--pwfile=$tmp",'-E','UTF8','--locale=C')
+        Set-Content $env:PGPASSFILE "127.0.0.1:55432:*:portal_owner:$pw" -Encoding Ascii
+    } finally { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue }
+}
+if (!(Test-Path $env:PGPASSFILE)) { throw 'Missing local credentials.' }
+& "$bin\pg_ctl.exe" status -D $data
+if ($LASTEXITCODE -ne 0) {
+    Invoke-PgTool pg_ctl @('start','-D',$data,'-l',"$root\postgres.log",'-o','-h 127.0.0.1 -p 55432','-w')
+}
+$conn = @('-X','-w','-h','127.0.0.1','-p','55432','-U','portal_owner','-v','ON_ERROR_STOP=1')
+Invoke-PgTool psql ($conn + @('-d','postgres','-f',"$PSScriptRoot\create.sql"))
+Invoke-PgTool psql ($conn + @('-d','company_portal','-1','-f',"$PSScriptRoot\schema.sql",'-f',"$PSScriptRoot\seed.sql"))
