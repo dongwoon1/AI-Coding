@@ -13,21 +13,27 @@ internal static class Orders
         api.MapPost("/orders", Create).RequireAuthorization(p=>p.RequireRole("admin"));
     }
 
-    private static async Task<IResult> List(string kind, string? q, int? page, DateOnly? from, DateOnly? to,
+    private static async Task<IResult> List(string kind, string? status, string? q, int? page, DateOnly? from, DateOnly? to,
         NpgsqlDataSource db, CancellationToken ct)
     {
-        if (kind is not ("sale" or "purchase") || q?.Length > 100 ||
+        if (status is not (null or "all" or "open" or "done") || kind is not ("sale" or "purchase") || q?.Length > 100 ||
             page is < 1 or > 1000000 || from > to) return Results.BadRequest();
         return await PortalDb.Rows(db, """
             SELECT o.code,o.kind,o.ordered_on AS date,p.name AS partner,e.name AS owner,
-                count(*) AS lines,sum(l.quantity*l.unit_price) AS amount,count(*) OVER() AS total
+                count(*) AS lines,sum(l.quantity*l.unit_price) AS amount,
+                bool_and(l.quantity=coalesce(m.moved,0)) AS done,count(*) OVER() AS total
             FROM orders o JOIN partners p ON p.code=o.partner JOIN employees e ON e.code=o.owner_code
             JOIN order_lines l ON l.order_code=o.code
+            LEFT JOIN (SELECT order_code,line_no,sum(abs(delta)) AS moved FROM stock_movements
+                WHERE order_code IS NOT NULL GROUP BY order_code,line_no) m
+                ON m.order_code=l.order_code AND m.line_no=l.line_no
             WHERE o.kind=$1 AND strpos(lower(concat_ws(' ',o.code,p.name,e.name)),lower($2))>0
               AND o.ordered_on BETWEEN $3 AND $4
-            GROUP BY o.code,p.name,e.name ORDER BY o.ordered_on DESC,o.code DESC LIMIT 15 OFFSET $5
+            GROUP BY o.code,p.name,e.name
+            HAVING $6='all' OR bool_and(l.quantity=coalesce(m.moved,0))=($6='done')
+            ORDER BY o.ordered_on DESC,o.code DESC LIMIT 15 OFFSET $5
             """, ct, kind, q?.Trim() ?? "", from ?? new DateOnly(1,1,2),
-            to ?? new DateOnly(9999,12,31), ((page??1)-1)*15);
+            to ?? new DateOnly(9999,12,31), ((page??1)-1)*15, status??"all");
     }
 
     private static async Task<IResult> Details(string code, NpgsqlDataSource db, CancellationToken ct)

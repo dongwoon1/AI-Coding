@@ -1,29 +1,57 @@
-<header><strong>Company Portal</strong>　 /　 ホーム</header>
-<main>
-  <section>
-    <div><small>WORKSPACE</small><h1>業務メニュー</h1></div>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>業務名・分類で検索</mat-label>
-      <input matInput type="search" [formControl]="search">
-    </mat-form-field>
-  </section>
-  @if (modules.error()) {
-    <p role="alert">メニューを取得できませんでした。
-      <button mat-stroked-button (click)="modules.reload()">再試行</button>
-    </p>
-  } @else if (modules.isLoading()) {
-    <p role="status">読み込み中…</p>
-  } @else {
-    <p role="status">{{ results().length }} 件</p>
-    <div class="grid">
-      @for (item of results(); track item.name) {
-        <article>
-          <span>準備中</span><small>{{ item.category }}</small>
-          <h2>{{ item.name }}</h2>{{ item.description }}
-        </article>
-      } @empty {
-        <p>該当する業務はありません。</p>
-      }
-    </div>
-  }
-</main>
+<section class="heading">
+ <div><span class="eyebrow">{{today}}</span><h1>ホーム</h1></div>
+ <portal-punch/>
+</section>
+@if(summary.error()){<p role="alert">集計を取得できません。<button mat-button (click)="summary.reload()">再試行</button></p>}
+@else if(summary.hasValue() && summary.value()[0];as stats){
+<div class="metrics">
+ <a routerLink="/orders" [queryParams]="{status:'open'}"><span>出荷待ちの受注</span><strong>{{stats.sales}} <small>件</small></strong></a>
+ <a routerLink="/purchases" [queryParams]="{status:'open'}"><span>入荷待ちの発注</span><strong>{{stats.purchases}} <small>件</small></strong></a>
+ <a routerLink="/production" [queryParams]="{status:'open'}"><span>未完了の製造指示</span><strong>{{stats.jobs}} <small>件</small></strong></a>
+ <a routerLink="/production" [queryParams]="{status:'late'}" [class.late]="stats.late>0"><span>納期超過</span><strong>{{stats.late}} <small>件</small></strong></a>
+</div>
+}
+<section class="toolbar">
+ <h2>業務メニュー</h2>
+ <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>業務名・分類で検索</mat-label><input matInput type="search" [formControl]="search"></mat-form-field>
+</section>
+@if(modules.error()){
+ <p role="alert">メニューを取得できません。<button mat-button (click)="modules.reload()">再試行</button></p>
+}@else if(modules.isLoading()){
+ <p role="status">読み込み中…</p>
+}@else{
+ <div class="cards">
+ @for(item of results();track item.id){
+  <a [routerLink]="routes[item.id]">
+   <div class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons[item.id]"/></svg><small>{{item.category}}</small><span>→</span></div>
+   <h3>{{item.name}}</h3>
+   <span class="muted">{{item.description}}</span>
+  </a>
+ }@empty{<p role="status">該当する業務はありません。</p>}
+ </div>
+}
+<section class="panel notices">
+<div class="heading">
+ <h2>お知らせ</h2>
+ @if(session.profile.value()?.admin){<button mat-stroked-button [disabled]="busy()" (click)="writing.set(!writing());confirmation.set('')">{{writing()?'閉じる':'＋ 新規投稿'}}</button>}
+</div>
+@if(writing()){
+<form [formGroup]="form" (ngSubmit)="publish()">
+ <mat-form-field appearance="outline"><mat-label>タイトル</mat-label><input matInput formControlName="title" maxlength="100"></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>本文</mat-label><textarea matInput formControlName="body" maxlength="4000" rows="4"></textarea></mat-form-field>
+ @if(error()){<p role="alert">{{error()}}</p>}
+ <button mat-flat-button [disabled]="busy()||form.invalid">全社員に掲載</button>
+</form>}
+@if(confirmation()){<p class="success" role="status">{{confirmation()}}</p>}
+@if(notices.error()){<p role="alert">お知らせを取得できません。<button mat-button (click)="notices.reload()">再試行</button></p>}
+@else if(notices.hasValue()){
+ @let messages=notices.value();
+ @for(n of messages;track n.code){
+ <details><summary><strong>{{n.title}}</strong><span class="muted">{{n.published|date:'yyyy/MM/dd':'+0900'}}　{{n.author}}</span></summary><p>{{n.body}}</p></details>
+ }@empty{<p class="muted">お知らせはありません。</p>}
+ @if(page()>1||(messages[0]?.total??0)>5){
+ <div class="pager"><button mat-button [disabled]="page()===1" (click)="page.set(page()-1)">前へ</button>
+ {{page()}} ページ<button mat-button [disabled]="page()*5>=(messages[0]?.total??0)" (click)="page.set(page()+1)">次へ</button></div>
+ }
+}
+</section>

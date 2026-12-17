@@ -9,7 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { Session } from './session';
 import type { Choice } from './directory';
 
-interface Order { code:string;date:string;partner:string;owner:string;amount:number;lines:number;total:number }
+interface Order { done:boolean; code:string;date:string;partner:string;owner:string;amount:number;lines:number;total:number }
 interface Detail { line:number;item:string;name:string;quantity:number;price:number;amount:number;unit:string; remaining:number; unplanned:number }
 import {tokyoDate} from './dates';
 import {Movement,Source} from './movement';
@@ -38,7 +38,7 @@ export class OrdersPage {
  readonly kind=this.purchase?'purchase':'sale';
  private readonly fb=inject(FormBuilder).nonNullable;
  private readonly http=inject(HttpClient);
- readonly filters=this.fb.group({q:'',from:'',to:''});
+ readonly filters=this.fb.group({q:'',status:'all',from:'',to:''});
  readonly query=signal('');
  readonly page=signal(1);
  readonly selected=signal('');
@@ -55,6 +55,11 @@ export class OrdersPage {
    partner:['',Validators.required],date:[tokyoDate(),Validators.required],
    lines:this.fb.array([this.line()])
  });
+ constructor(){
+   if(inject(ActivatedRoute).snapshot.queryParamMap.get('status')==='open'){
+     this.filters.patchValue({status:'open'});this.apply();
+   }
+ }
  private line(){
    return this.fb.group({
      item:['',Validators.required],
@@ -65,10 +70,10 @@ export class OrdersPage {
  addLine(){if(this.form.controls.lines.length<100)this.form.controls.lines.push(this.line());}
  removeLine(index:number){if(this.form.controls.lines.length>1)this.form.controls.lines.removeAt(index);}
  apply(){
-   const {q,from,to}=this.filters.getRawValue();
+   const {q,from,to,status}=this.filters.getRawValue();
    if(from && to && from>to)return;
    this.page.set(1);this.selected.set('');
-   this.query.set('&q='+encodeURIComponent(q.trim())+(from?'&from='+from:'')+(to?'&to='+to:''));
+   this.query.set('&status='+status+'&q='+encodeURIComponent(q.trim())+(from?'&from='+from:'')+(to?'&to='+to:''));
    this.orders.reload();
  }
  create(){

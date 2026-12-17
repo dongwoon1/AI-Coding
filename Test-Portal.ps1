@@ -152,6 +152,12 @@ try {
     $sample=Test-Api GET 'attendance?month=2026-12&employee=E01' 200
     if (32400 -notin $sample.seconds) {throw 'Shift duration mismatch'}
     $null=Test-Api GET 'attendance?month=2026-12&employee=E02' 200
+    $metrics=Test-Api GET dashboard 200
+    if ($metrics.sales -lt 1 -or $metrics.jobs -lt 1) {throw 'Missing metrics'}
+    Test-Api POST announcements 400 @{title=' ';body=''}
+    $published=Test-Api POST announcements 201 @{title=$uid;body='Team announcement'}
+    $messages=Test-Api GET 'announcements?page=1' 200
+    if ($messages[0].code -ne $published.code -or !$messages[0].published) {throw 'Announcement not first'}
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}
@@ -175,6 +181,7 @@ try {
     $month=([datetime]$start.stamp).ToUniversalTime().AddHours(9).ToString('yyyy-MM')
     $records=Test-Api GET "attendance?month=$month" 200
     if ('E01' -in $records.employee -or 'E02' -notin $records.employee) {throw 'Attendance isolation failed'}
+    Test-Api POST announcements 403 @{title='No';body='No'}
     Test-Api GET accounts 403
     Test-Api PUT accounts/demo01/enabled 403 @{enabled=$false}
     Test-Api PUT password 204 @{current=$password; password=($password+'!')}

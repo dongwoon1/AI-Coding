@@ -10,14 +10,15 @@ internal static class Production
     }
     private static async Task<IResult> List(string? q, string? status, int? page, NpgsqlDataSource db, CancellationToken ct)
     {
-        if (q?.Length > 100 || page is < 1 or > 1000000 || status is not (null or "all" or "open" or "done"))
+        if (q?.Length > 100 || page is < 1 or > 1000000 || status is not (null or "all" or "open" or "done" or "late"))
             return Results.BadRequest();
         return await PortalDb.Rows(db, """
             SELECT j.code,j.order_code AS reference,j.line_no AS line,j.product,i.name,i.unit,
                 j.quantity,j.due_on AS due,m.posted_at AS completed,m.warehouse,count(*) OVER() AS total
             FROM production_jobs j JOIN items i ON i.code=j.product LEFT JOIN stock_movements m ON m.job=j.code
             WHERE strpos(lower(concat_ws(' ',j.code,j.order_code,j.product,i.name)),lower($1))>0
-              AND ($2='all' OR (m.id IS NULL)=($2='open'))
+              AND ($2='all' OR (m.id IS NOT NULL AND $2='done') OR (m.id IS NULL AND
+                  ($2='open' OR ($2='late' AND j.due_on<(now() AT TIME ZONE 'Asia/Tokyo')::date))))
             ORDER BY m.id IS NOT NULL,j.due_on,j.code LIMIT 15 OFFSET $3
             """,ct,q?.Trim()??"",status??"all",((page??1)-1)*15);
     }

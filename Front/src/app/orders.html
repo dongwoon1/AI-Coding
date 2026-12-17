@@ -45,6 +45,7 @@
  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>番号・取引先・担当者</mat-label><input matInput type="search" formControlName="q" maxlength="100"></mat-form-field>
  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{label}}日（開始）</mat-label><input matInput type="date" formControlName="from"></mat-form-field>
  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{label}}日（終了）</mat-label><input matInput type="date" formControlName="to"></mat-form-field>
+ <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>状態</mat-label><select matNativeControl formControlName="status"><option value="all">すべて</option><option value="open">未完了</option><option value="done">完了</option></select></mat-form-field>
  <div class="actions"><button mat-flat-button>検索</button><button type="button" mat-button (click)="filters.reset();apply()">クリア</button></div>
 </form>
 @if(filters.value.from && filters.value.to && filters.value.from>filters.value.to){<p role="alert">開始日は終了日以前にしてください。</p>}
@@ -55,7 +56,7 @@
 <thead><tr><th>{{label}}番号</th><th>{{label}}日</th><th>取引先</th><th>担当者</th><th class="numeric">明細数</th><th class="numeric">合計金額（円）</th><th>詳細</th></tr></thead>
 <tbody>
 @for(row of rows;track row.code){
-<tr><td>{{row.code}}</td><td>{{row.date}}</td><td>{{row.partner}}</td><td>{{row.owner}}</td><td class="numeric">{{row.lines}}</td><td class="numeric">{{row.amount|number:'1.0-5'}}</td>
+<tr><td>{{row.code}} <span class="tag" [class.idle]="!row.done">{{row.done?'完了':'未完了'}}</span></td><td>{{row.date}}</td><td>{{row.partner}}</td><td>{{row.owner}}</td><td class="numeric">{{row.lines}}</td><td class="numeric">{{row.amount|number:'1.0-5'}}</td>
 <td><button mat-button [attr.aria-expanded]="selected()===row.code" (click)="selected.set(selected()===row.code?'':row.code)">{{selected()===row.code?'閉じる':'明細'}}</button></td></tr>
 @if(selected()===row.code){
 <tr><td colspan="7" class="detail">

@@ -46,6 +46,7 @@ Orders.Map(api);
 Stock.Map(api);
 Production.Map(api);
 Attendance.Map(api);
+Dashboard.Map(api);
 app.MapGet("/api/modules", (NpgsqlDataSource db, CancellationToken ct) =>
     PortalDb.Rows(db, "SELECT id, category, name, description FROM modules ORDER BY id", ct));
 app.Run();

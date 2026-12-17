@@ -42,6 +42,8 @@ export class Production {
  });
  constructor(){
     const params=inject(ActivatedRoute).snapshot.queryParamMap;
+    const status=params.get('status');
+    if(status==='open'||status==='late'){this.filters.patchValue({status});this.apply();}
     if(params.has('order') && this.session.profile.value()?.admin){
        this.create();
        this.form.patchValue({order:params.get('order')!,line:Number(params.get('line')),product:params.get('item')??'',quantity:Number(params.get('quantity'))});

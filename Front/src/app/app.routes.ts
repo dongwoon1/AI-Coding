@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
-import { Home } from './home';
+
 export const routes: Routes = [
- {path:'',component:Home},
+ {path:'',loadComponent:()=>import('./home').then(m=>m.Home)},
  {path:'accounts',loadComponent:()=>import('./accounts').then(m=>m.Accounts)},
  ...['partners','employees','departments','items','warehouses'].map(path=>({path,loadComponent:()=>import('./directory').then(m=>m.Directory)})),
  ...['orders','purchases'].map(path=>({path,loadComponent:()=>import('./orders').then(m=>m.OrdersPage)})),

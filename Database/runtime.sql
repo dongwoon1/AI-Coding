@@ -43,3 +43,10 @@ GRANT INSERT ON production_jobs TO portal_app;
 -- A person may only have one active shift, even under simultaneous requests.
 CREATE UNIQUE INDEX IF NOT EXISTS attendance_open_shift ON attendance(employee) WHERE ended_at IS NULL;
 GRANT INSERT,UPDATE(ended_at) ON attendance TO portal_app;
+-- Seed announcements have no known publication time.
+CREATE TABLE IF NOT EXISTS announcement_times (
+ code text PRIMARY KEY REFERENCES announcements,
+ published timestamptz NOT NULL DEFAULT now()
+);
+GRANT INSERT ON announcements TO portal_app;
+GRANT SELECT,INSERT ON announcement_times TO portal_app;

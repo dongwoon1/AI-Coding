@@ -1,12 +1,18 @@
+import {provideRouter} from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Home } from './home';
 
 function setup() {
-  TestBed.configureTestingModule({providers: [provideHttpClient(), provideHttpClientTesting()]});
+  TestBed.configureTestingModule({providers: [provideRouter([]),provideHttpClient(), provideHttpClientTesting()]});
   const fixture = TestBed.createComponent(Home);
   fixture.detectChanges();
+  const http=TestBed.inject(HttpTestingController);
+  http.expectOne('/api/session').flush({admin:true});
+  http.expectOne('/api/dashboard').flush([{sales:1,purchases:2,jobs:3,late:0}]);
+  http.expectOne('/api/attendance/current').flush([]);
+  http.expectOne('/api/announcements?page=1').flush([]);
   const request = TestBed.inject(HttpTestingController).expectOne('/api/modules');
   expect(request.request.method).toBe('GET');
   return {fixture, request};
@@ -14,7 +20,7 @@ function setup() {
 
 it('filters modules and restores all entries for whitespace', async () => {
   const {fixture, request} = setup();
-  request.flush([{name:'製造管理',category:'生産',description:'工程'}]);
+  request.flush([{id:3,name:'製造管理',category:'生産',description:'工程'}]);
   await fixture.whenStable();
   const app = fixture.componentInstance;
   for (const term of ['', ' 製造 ', '生産', '工程', '  ']) {
