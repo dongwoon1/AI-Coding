@@ -1,0 +1,31 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Directory } from './directory';
+
+it('validates codes and preserves unsaved edits after a conflict',async()=>{
+ TestBed.configureTestingModule({providers:[provideRouter([{path:'partners',component:Directory}]),provideHttpClient(),provideHttpClientTesting()]});
+ const http=TestBed.inject(HttpTestingController);
+ const harness=await RouterTestingHarness.create();
+ const component=await harness.navigateByUrl('/partners',Directory);
+ harness.detectChanges();
+ http.expectOne('/api/session').flush({admin:true});
+ const row={code:'P01',name:'Example',version:'7',extra:null,label:null,total:1};
+ http.expectOne('/api/directory/partners?q=&page=1').flush([row]);
+ component.show(null);
+ component.form.setValue({code:"' OR 1=1",name:' ',extra:''});
+ component.save();
+ http.expectNone('/api/directory/partners');
+ component.show(row);
+ component.form.controls.name.setValue('Updated');
+ component.save();
+ const request=http.expectOne('/api/directory/partners');
+ expect(request.request.body.version).toBe('7');
+ request.flush(null,{status:409,statusText:'Conflict'});
+ expect(component.open()).toBe(true);
+ expect(component.form.controls.name.value).toBe('Updated');
+ expect(component.error()).toContain('重複');
+ http.verify();
+});

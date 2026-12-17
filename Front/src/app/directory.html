@@ -1,0 +1,52 @@
+<a class="back" routerLink="/">← ホーム</a>
+<div class="heading"><div><span class="eyebrow">Directory</span><h1>{{title[kind]}}</h1></div>
+<div class="actions">
+@if(kind==='employees'){<a mat-stroked-button routerLink="/departments">部署管理</a>}
+@if(kind==='departments'){<a mat-stroked-button routerLink="/employees">社員管理</a>}
+@if(kind==='items'){<a mat-stroked-button routerLink="/warehouses">倉庫管理</a>}
+@if(kind==='warehouses'){<a mat-stroked-button routerLink="/items">品目管理</a>}
+@if(session.profile.value()?.admin){<button mat-flat-button (click)="show(null)" [disabled]="open()">＋ 新規登録</button>}
+</div></div>
+<div id="record-form">
+@if(open()){
+<form class="panel" [formGroup]="form" (ngSubmit)="save()">
+<h2>{{editing()?'登録内容の編集':'新規登録'}}</h2>
+<div class="fields">
+<mat-form-field appearance="outline"><mat-label>コード</mat-label><input matInput formControlName="code" maxlength="32" [readonly]="!!editing()"><mat-error>英数字で始まる英数字・_・- を入力</mat-error></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{kind==='employees'?'氏名':'名称'}}</mat-label><input matInput formControlName="name" maxlength="100"><mat-error>名称を入力してください。</mat-error></mat-form-field>
+@if(kind==='employees'){
+<mat-form-field appearance="outline"><mat-label>部署</mat-label>
+<select matNativeControl formControlName="extra"><option value="">選択してください</option>
+@for(d of departments.hasValue()?departments.value():[];track d.code){<option [value]="d.code">{{d.name}} ({{d.code}})</option>}
+</select></mat-form-field>
+}@else if(extra){
+<mat-form-field appearance="outline"><mat-label>{{extra}}</mat-label><input matInput formControlName="extra" maxlength="32" placeholder="kg"></mat-form-field>
+}
+</div>
+@if(departments.error()){<p role="alert">部署を取得できません。<button type="button" mat-button (click)="departments.reload()">再試行</button></p>}
+@if(error()){<p role="alert">{{error()}}</p>}
+<div class="actions"><button mat-flat-button [disabled]="busy()">保存</button>
+<button type="button" mat-button [disabled]="busy()" (click)="open.set(false);entries.reload()">キャンセル</button></div>
+</form>
+}
+</div>
+@if(message()){<p class="success" role="status">{{message()}}</p>}
+<div class="toolbar">
+<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>コード・名称を検索</mat-label><input type="search" maxlength="100" matInput [formControl]="search"></mat-form-field>
+<button mat-button (click)="entries.reload()">一覧を更新</button>
+</div>
+@if(entries.error()){<p role="alert">一覧を取得できません。権限と接続を確認してください。</p>}
+@else if(entries.hasValue()){
+@let rows=entries.value();
+<div class="scroll"><table><thead><tr><th>コード</th><th>{{kind==='employees'?'氏名':'名称'}}</th>@if(extra){<th>{{extra}}</th>}@if(session.profile.value()?.admin){<th>操作</th>}</tr></thead>
+<tbody>
+@for(row of rows;track row.code){
+<tr><td>{{row.code}}</td><td>{{row.name}}</td>@if(extra){<td>{{row.label}}</td>}
+@if(session.profile.value()?.admin){<td><button mat-button (click)="show(row)" [disabled]="open()">編集</button></td>}</tr>
+}@empty{<tr><td colspan="4" class="empty">該当するデータはありません。</td></tr>}
+</tbody></table></div>
+<div class="pager"><span>全 {{rows[0]?.total??0}} 件</span>
+<div class="actions"><button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">前へ</button>
+{{page()}} ページ<button mat-stroked-button [disabled]="page()*15>=(rows[0]?.total??0)" (click)="page.set(page()+1)">次へ</button></div>
+</div>
+}@else{<p role="status">読み込み中…</p>}

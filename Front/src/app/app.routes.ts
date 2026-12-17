@@ -3,5 +3,6 @@ import { Home } from './home';
 export const routes: Routes = [
  {path:'',component:Home},
  {path:'accounts',loadComponent:()=>import('./accounts').then(m=>m.Accounts)},
+ ...['partners','employees','departments','items','warehouses'].map(path=>({path,loadComponent:()=>import('./directory').then(m=>m.Directory)})),
  {path:'**',redirectTo:''}
 ];

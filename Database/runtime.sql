@@ -14,3 +14,7 @@ GRANT UPDATE(enabled) ON accounts TO portal_app;
 GRANT UPDATE(version,password_hash) ON credentials TO portal_app;
 GRANT INSERT(login,employee,enabled) ON accounts TO portal_app;
 GRANT INSERT(login,password_hash) ON credentials TO portal_app;
+-- Reference data is maintained by administrators through the API.
+GRANT INSERT, UPDATE(name) ON partners, departments, warehouses TO portal_app;
+GRANT INSERT, UPDATE(name,department) ON employees TO portal_app;
+GRANT INSERT, UPDATE(name,unit) ON items TO portal_app;
