@@ -18,3 +18,5 @@ GRANT INSERT(login,password_hash) ON credentials TO portal_app;
 GRANT INSERT, UPDATE(name) ON partners, departments, warehouses TO portal_app;
 GRANT INSERT, UPDATE(name,department) ON employees TO portal_app;
 GRANT INSERT, UPDATE(name,unit) ON items TO portal_app;
+-- Order headers and lines are committed together.
+GRANT INSERT ON orders, order_lines TO portal_app;

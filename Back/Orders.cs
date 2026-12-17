@@ -1,0 +1,79 @@
+using System.Security.Claims;
+using Npgsql;
+
+internal static class Orders
+{
+    internal record Line(string? Item, decimal Quantity, decimal UnitPrice);
+    internal record NewOrder(string? Code, string? Kind, string? Partner, DateOnly? Date, Line?[]? Lines);
+
+    public static void Map(RouteGroupBuilder api)
+    {
+        api.MapGet("/orders", List);
+        api.MapGet("/orders/{code}", Details);
+        api.MapPost("/orders", Create).RequireAuthorization(p=>p.RequireRole("admin"));
+    }
+
+    private static async Task<IResult> List(string kind, string? q, int? page, DateOnly? from, DateOnly? to,
+        NpgsqlDataSource db, CancellationToken ct)
+    {
+        if (kind is not ("sale" or "purchase") || q?.Length > 100 ||
+            page is < 1 or > 1000000 || from > to) return Results.BadRequest();
+        return await PortalDb.Rows(db, """
+            SELECT o.code,o.kind,o.ordered_on AS date,p.name AS partner,e.name AS owner,
+                count(*) AS lines,sum(l.quantity*l.unit_price) AS amount,count(*) OVER() AS total
+            FROM orders o JOIN partners p ON p.code=o.partner JOIN employees e ON e.code=o.owner_code
+            JOIN order_lines l ON l.order_code=o.code
+            WHERE o.kind=$1 AND strpos(lower(concat_ws(' ',o.code,p.name,e.name)),lower($2))>0
+              AND o.ordered_on BETWEEN $3 AND $4
+            GROUP BY o.code,p.name,e.name ORDER BY o.ordered_on DESC,o.code DESC LIMIT 15 OFFSET $5
+            """, ct, kind, q?.Trim() ?? "", from ?? new DateOnly(1,1,2),
+            to ?? new DateOnly(9999,12,31), ((page??1)-1)*15);
+    }
+
+    private static async Task<IResult> Details(string code, NpgsqlDataSource db, CancellationToken ct)
+    {
+        if (!DirectoryApi.IsCode(code)) return Results.BadRequest();
+        return await PortalDb.Rows(db, """
+            SELECT l.line_no AS line,l.item,i.name,i.unit,l.quantity,l.unit_price AS price,
+                l.quantity*l.unit_price AS amount
+            FROM order_lines l JOIN items i ON i.code=l.item WHERE order_code=$1 ORDER BY l.line_no
+            """, ct, code);
+    }
+
+    public static bool Quantity(decimal n) => n > 0 && n < 1_000_000_000_000m && decimal.Round(n,3)==n;
+    private static async Task<IResult> Create(NewOrder input, ClaimsPrincipal user,
+        NpgsqlDataSource db, CancellationToken ct)
+    {
+        if (!DirectoryApi.IsCode(input.Code) || !DirectoryApi.IsCode(input.Partner) ||
+            input.Kind is not ("sale" or "purchase") || input.Date is null ||
+            input.Date.Value.Year is < 1900 or > 9998 || input.Lines is not { Length: >= 1 and <= 100 } ||
+            input.Lines.Any(l=>l is null || !DirectoryApi.IsCode(l.Item) || !Quantity(l.Quantity) ||
+                l.UnitPrice is < 0 or >= 10_000_000_000_000m || decimal.Round(l.UnitPrice,2)!=l.UnitPrice))
+            return Results.BadRequest();
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        await using var header = new NpgsqlCommand("""
+            INSERT INTO orders(code,kind,partner,ordered_on,owner_code) VALUES($1,$2,$3,$4,$5)
+            """,conn,tx);
+        header.Parameters.AddWithValue(input.Code!);
+        header.Parameters.AddWithValue(input.Kind);
+        header.Parameters.AddWithValue(input.Partner!);
+        header.Parameters.AddWithValue(input.Date.Value);
+        header.Parameters.AddWithValue(user.FindFirstValue("employee")!);
+        await header.ExecuteNonQueryAsync(ct);
+
+        await using var lines = new NpgsqlCommand("""
+            INSERT INTO order_lines(order_code,line_no,item,quantity,unit_price)
+            SELECT $1, seq, item, qty, price FROM unnest($2::text[],$3::numeric[],$4::numeric[])
+            WITH ORDINALITY AS details(item,qty,price,seq)
+            """,conn,tx);
+        lines.Parameters.AddWithValue(input.Code!);
+        lines.Parameters.AddWithValue(input.Lines.Select(l=>l!.Item!).ToArray());
+        lines.Parameters.AddWithValue(input.Lines.Select(l=>l!.Quantity).ToArray());
+        lines.Parameters.AddWithValue(input.Lines.Select(l=>l!.UnitPrice).ToArray());
+        await lines.ExecuteNonQueryAsync(ct);
+        await tx.CommitAsync(ct);
+        return Results.Created("/api/orders/"+input.Code, new {input.Code});
+    }
+}

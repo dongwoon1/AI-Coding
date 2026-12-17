@@ -42,6 +42,7 @@ Sessions.Map(app);
 var api = app.MapGroup("/api").RequireAuthorization();
 Accounts.Map(api);
 DirectoryApi.Map(api);
+Orders.Map(api);
 app.MapGet("/api/modules", (NpgsqlDataSource db, CancellationToken ct) =>
     PortalDb.Rows(db, "SELECT id, category, name, description FROM modules ORDER BY id", ct));
 app.Run();

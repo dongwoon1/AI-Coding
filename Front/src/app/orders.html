@@ -1,0 +1,75 @@
+<a class="back" routerLink="/">← ホーム</a>
+<div class="heading">
+ <div><span class="eyebrow">{{purchase?'Purchasing':'Sales'}}</span><h1>{{purchase?'調達・発注管理':'受注管理'}}</h1></div>
+ <div class="actions">
+ <a mat-stroked-button [routerLink]="purchase?'/orders':'/purchases'">{{purchase?'受注':'発注'}}一覧</a>
+ @if(session.profile.value()?.admin){<button mat-flat-button (click)="create()" [disabled]="open()">＋ {{label}}登録</button>}
+ </div>
+</div>
+@if(open()){
+<form class="panel" [formGroup]="form" (ngSubmit)="save()">
+ <h2>{{label}}情報</h2>
+ <div class="fields">
+ <mat-form-field appearance="outline"><mat-label>{{label}}番号</mat-label><input matInput formControlName="code" maxlength="32"><mat-error>英数字で始まる英数字・_・- を入力</mat-error></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>取引先</mat-label>
+ <select matNativeControl formControlName="partner"><option value="">選択してください</option>
+ @for(p of partners.hasValue()?partners.value():[];track p.code){<option [value]="p.code">{{p.name}} ({{p.code}})</option>}
+ </select><mat-error>取引先を選択してください。</mat-error></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>{{label}}日</mat-label><input matInput type="date" formControlName="date" min="1900-01-01" max="9998-12-31"></mat-form-field>
+ </div>
+ @if(items.error()||partners.error()){<p role="alert">候補を読み込めません。<button mat-button type="button" (click)="items.reload();partners.reload()">再試行</button></p>}
+ <h2>明細</h2>
+ <div formArrayName="lines">
+ @for(line of form.controls.lines.controls;track line;let i=$index){
+ <div class="row" [formGroupName]="i">
+ <mat-form-field appearance="outline"><mat-label>品目 {{i+1}}</mat-label><select matNativeControl formControlName="item"><option value="">選択してください</option>
+ @for(item of items.hasValue()?items.value():[];track item.code){<option [value]="item.code">{{item.name}} ({{item.code}})</option>}
+ </select><mat-error>品目を選択してください。</mat-error></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>数量</mat-label><input matInput type="number" min="0.001" step="0.001" formControlName="quantity"><mat-error>正数・小数3桁まで</mat-error></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>単価（円）</mat-label><input matInput type="number" min="0" step="0.01" formControlName="unitPrice"><mat-error>0以上・小数2桁まで</mat-error></mat-form-field>
+ <button mat-button type="button" [disabled]="form.controls.lines.length===1" (click)="removeLine(i)">行を外す</button>
+ </div>
+ }
+ </div>
+ @if(error()){<p role="alert">{{error()}}</p>}
+ <div class="toolbar">
+ <button type="button" mat-stroked-button (click)="addLine()" [disabled]="form.controls.lines.length>=100">＋ 明細を追加</button>
+ <div class="actions"><button mat-button type="button" (click)="open.set(false)" [disabled]="busy()">キャンセル</button>
+ <button mat-flat-button [disabled]="busy()">登録する</button></div>
+ </div>
+</form>
+}
+@if(message()){<p role="status" class="success">{{message()}}</p>}
+<form class="toolbar" [formGroup]="filters" (ngSubmit)="apply()">
+ <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>番号・取引先・担当者</mat-label><input matInput type="search" formControlName="q" maxlength="100"></mat-form-field>
+ <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{label}}日（開始）</mat-label><input matInput type="date" formControlName="from"></mat-form-field>
+ <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{label}}日（終了）</mat-label><input matInput type="date" formControlName="to"></mat-form-field>
+ <div class="actions"><button mat-flat-button>検索</button><button type="button" mat-button (click)="filters.reset();apply()">クリア</button></div>
+</form>
+@if(filters.value.from && filters.value.to && filters.value.from>filters.value.to){<p role="alert">開始日は終了日以前にしてください。</p>}
+@if(orders.error()){<p role="alert">取得できません。<button mat-button (click)="orders.reload()">再試行</button></p>}
+@else if(orders.hasValue()){
+@let rows=orders.value();
+<div class="scroll"><table>
+<thead><tr><th>{{label}}番号</th><th>{{label}}日</th><th>取引先</th><th>担当者</th><th class="numeric">明細数</th><th class="numeric">合計金額（円）</th><th>詳細</th></tr></thead>
+<tbody>
+@for(row of rows;track row.code){
+<tr><td>{{row.code}}</td><td>{{row.date}}</td><td>{{row.partner}}</td><td>{{row.owner}}</td><td class="numeric">{{row.lines}}</td><td class="numeric">{{row.amount|number:'1.0-5'}}</td>
+<td><button mat-button [attr.aria-expanded]="selected()===row.code" (click)="selected.set(selected()===row.code?'':row.code)">{{selected()===row.code?'閉じる':'明細'}}</button></td></tr>
+@if(selected()===row.code){
+<tr><td colspan="7" class="detail">
+@if(details.error()){<p role="alert">明細を取得できません。</p>}
+@else if(details.hasValue()){
+<table><thead><tr><th>行</th><th>品目</th><th class="numeric">数量</th><th class="numeric">単価（円）</th><th class="numeric">金額（円）</th></tr></thead>
+<tbody>@for(line of details.value();track line.line){
+<tr><td>{{line.line}}</td><td>{{line.name}} ({{line.item}})</td><td class="numeric">{{line.quantity|number:'1.0-3'}} {{line.unit}}</td>
+<td class="numeric">{{line.price|number:'1.0-2'}}</td><td class="numeric">{{line.amount|number:'1.0-5'}}</td></tr>
+}</tbody></table>
+}@else{読み込み中…}
+</td></tr>}
+}@empty{<tr><td colspan="7" class="empty">該当するデータはありません。</td></tr>}
+</tbody></table></div>
+<div class="pager"><span>全 {{rows[0]?.total??0}} 件</span>
+<div class="actions"><button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1);selected.set('')">前へ</button>
+{{page()}} ページ<button mat-stroked-button [disabled]="page()*15>=(rows[0]?.total??0)" (click)="page.set(page()+1);selected.set('')">次へ</button></div></div>
+}@else{<p role="status">読み込み中…</p>}

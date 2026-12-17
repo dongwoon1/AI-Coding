@@ -71,10 +71,55 @@ try {
     Test-Api POST accounts 400 @{login='x';password='short'}
     Test-Api POST accounts 409 @{login='demo01';employee='E01';password=$password}
     Test-Api PUT password 400 @{current=$password;password=$password}
+    $uid=[guid]::NewGuid().ToString('N').Substring(0,10)
+    Test-Api GET directory/bogus 404
+    Test-Api GET directory/partners?page=0 400
+    Test-Api POST directory/partners 400 @{code='bad code';name=' '}
+    Test-Api POST directory/employees 400 @{code=$uid;name='Test';extra='missing'}
+    foreach ($kind in 'partners','departments','employees','items','warehouses') {
+        $extra=if ($kind -eq 'employees') {'D01'} else {'kg'}
+        $entry=@{code=$uid;name="O'Brien-$uid";extra=$extra}
+        $created=Test-Api POST "directory/$kind" 201 $entry
+        Test-Api POST "directory/$kind" 409 $entry
+        $row=Test-Api GET "directory/${kind}?q=$uid" 200
+        if ($row.name -ne $entry.name -or !$row.version) {throw 'Directory mismatch'}
+        $entry.version=$row.version
+        $entry.name="Updated-$uid"
+        Test-Api POST "directory/$kind" 204 $entry
+        Test-Api POST "directory/$kind" 409 $entry
+    }
+    $created=Test-Api POST accounts 201 @{login=$uid;employee=$uid;password=$password}
+    Test-Api GET 'orders?kind=bad' 400
+    Test-Api GET 'orders?kind=sale&from=2026-01-02&to=2026-01-01' 400
+    Test-Api POST orders 400 @{}
+    $order=@{code=$uid;partner='P01';kind='sale';date='2026-12-01';lines=@(
+        @{item='I01';quantity=1.25;unitPrice=10},
+        @{item='invalid';quantity=2;unitPrice=2.25}
+    )}
+    Test-Api POST orders 400 $order
+    if ((Invoke-TestSql "SELECT count(*) FROM orders WHERE code='$uid'") -ne 0) {throw 'Partial order persisted'}
+    $order.lines[1].item='I02'
+    $order.lines[1].quantity=0.0001
+    Test-Api POST orders 400 $order
+    $order.lines[1].quantity=2
+    $created=Test-Api POST orders 201 $order
+    Test-Api POST orders 409 $order
+    $result=Test-Api GET "orders?kind=sale&q=$uid" 200
+    if ($result.amount -ne 17 -or $result.lines -ne 2) {throw 'Order total mismatch'}
+    $details=Test-Api GET "orders/$uid" 200
+    if ($details[1].price -ne 2.25) {throw 'Price mismatch'}
+    $order.kind='purchase'
+    $order.code='B'+$uid
+    $created=Test-Api POST orders 201 $order
+    $purchase=Test-Api GET "orders?kind=purchase&q=$uid" 200
+    if ($purchase.code -ne $order.code) {throw 'Purchase not found'}
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}
     if ($staff.admin) {throw 'Wrong staff role'}
+    Test-Api POST directory/partners 403 @{code='NO';name='Denied'}
+    Test-Api GET directory/employees 403
+    Test-Api POST orders 403 $order
     Test-Api GET accounts 403
     Test-Api PUT accounts/demo01/enabled 403 @{enabled=$false}
     Test-Api PUT password 204 @{current=$password; password=($password+'!')}
