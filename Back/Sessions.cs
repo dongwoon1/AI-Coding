@@ -46,6 +46,9 @@ internal static class Sessions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = 429;
+            options.AddPolicy("password", context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "local",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
             options.AddPolicy("signin", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "local",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
@@ -76,7 +79,7 @@ internal static class Sessions
     private static object Profile(ClaimsPrincipal user) => new
     {
         login = user.Identity!.Name, employee = user.FindFirstValue("employee"),
-        admin = user.IsInRole("admin")
+        admin = user.IsInRole("admin"), pending = user.HasClaim("state","pending")
     };
 
     internal record LoginRequest(string? Login, string? Password);
@@ -89,7 +92,8 @@ internal static class Sessions
             return Results.BadRequest();
 
         await using var cmd = db.CreateCommand("""
-            SELECT employee, password_hash, is_admin, version FROM accounts
+            SELECT employee, password_hash, is_admin, version,
+                EXISTS(SELECT FROM pending_password_changes WHERE login=$1) FROM accounts
             JOIN credentials USING(login) WHERE login=$1 AND enabled
             """);
         cmd.Parameters.AddWithValue(login);
@@ -103,6 +107,7 @@ internal static class Sessions
         {
             new Claim(ClaimTypes.Name, login), new Claim("employee", reader.GetString(0)),
             new Claim(ClaimTypes.Role, reader.GetBoolean(2) ? "admin" : "staff"),
+            new Claim("state", reader.GetBoolean(4)?"pending":"active"),
             new Claim("version", reader.GetGuid(3).ToString())
         }, Scheme);
         var user = new ClaimsPrincipal(claims);
@@ -126,10 +131,12 @@ internal static class Sessions
               INSERT INTO accounts(login,employee,enabled) VALUES ($1,$2,true)
               ON CONFLICT (login) DO UPDATE SET enabled=true
               WHERE accounts.employee=excluded.employee RETURNING login
-            )
+            ), provisioned AS (
             INSERT INTO credentials(login,password_hash,is_admin) SELECT login,$3,$4 FROM assigned
             ON CONFLICT (login) DO UPDATE SET password_hash=excluded.password_hash,
-              is_admin=excluded.is_admin, version=gen_random_uuid()
+              is_admin=excluded.is_admin, version=gen_random_uuid() RETURNING login
+            )
+            INSERT INTO account_events(login,action,actor) SELECT login,'provisioned',login FROM provisioned
             """);
         cmd.Parameters.AddWithValue(args[1]);
         cmd.Parameters.AddWithValue(args[2]);

@@ -1,3 +1,4 @@
+import { Accounts } from './accounts';
 import {Login} from './login';
 import { Navigator } from './navigator';
 import { Component, inject, signal } from '@angular/core';
@@ -7,7 +8,7 @@ import { Session } from './session';
 
 @Component({
  selector: 'app-root',
- imports: [Navigator,RouterOutlet, RouterLink, Login],
+ imports: [Accounts,Navigator,RouterOutlet, RouterLink, Login],
  templateUrl: './app.html',
  styleUrl: './app.css',host:{'(window:keydown)':'shortcut($event)'}
 })
@@ -17,7 +18,7 @@ export class App {
  private readonly router = inject(Router);
  readonly menu=signal(false);
  shortcut(e:KeyboardEvent){
-   if(e.key!=='/'||e.altKey||e.ctrlKey||e.metaKey||this.menu()||!this.session.profile.hasValue()||!this.session.profile.value())return;
+   if(e.key!=='/'||e.altKey||e.ctrlKey||e.metaKey||this.menu()||!this.session.profile.hasValue()||!this.session.profile.value()||this.session.profile.value()?.pending)return;
    const target=e.target;
    if(target instanceof HTMLElement && (target.isContentEditable||target.matches('input,textarea,select')))return;
    e.preventDefault();this.menu.set(true);

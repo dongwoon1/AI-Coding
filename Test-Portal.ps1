@@ -244,9 +244,16 @@ try {
     $rows=([Text.Encoding]::UTF8.GetString($csv.RawContentStream.ToArray()).TrimStart([char]0xFEFF)) | ConvertFrom-Csv
     $match=$rows | Where-Object {$_.'取引先コード' -eq $testPartner.code}
     if ($match.'取引先名' -ne ("'"+$testPartner.name) -or [decimal]$match.'受注額' -ne 17) {throw 'Invalid CSV'}
+    Test-Api PUT accounts/demo01/temporary 400 @{current=$password;password=($password+'x')}
+    Test-Api PUT "accounts/$uid/temporary" 400 @{current=($password+'x');password=($password+'y')}
     $adminClient=$client
     $client=New-Object Microsoft.PowerShell.Commands.WebRequestSession
     $newStaff=Test-Api POST login 200 @{login=$uid;password=$password}
+    if (!$newStaff.pending) {throw 'New account has no initial password gate'}
+    Test-Api GET 'directory/partners' 403
+    Test-Api PUT password 204 @{current=$password;password=($password+'x')}
+    $newStaff=Test-Api POST login 200 @{login=$uid;password=($password+'x')}
+    if ($newStaff.pending) {throw 'Changed account still restricted'}
     $request=@{id=[guid]::NewGuid();category='paid';starts='2026-12-05';ends='2026-12-04';note='Test'}
     Test-Api POST leave 400 $request
     $request.ends='2026-12-06'
@@ -289,6 +296,15 @@ try {
     }
     $traceLookup=Test-Api GET "search?q=H$uid" 200
     if ($traceLookup.code -ne $uid) {throw 'Cannot find heat'}
+    Test-Api PUT "accounts/$uid/temporary" 204 @{current=$password;password=($password+'y')}
+    $events=Test-Api GET accounts/events 200
+    if ($events[0].action -ne 'temporary' -or $events[0].login -ne $uid) {throw 'Account audit missing'}
+    $client=$applicant
+    if (Test-Api GET session 200) {throw 'Session valid after password reissue'}
+    $pending=Test-Api POST login 200 @{login=$uid;password=($password+'y')}
+    if (!$pending.pending) {throw 'Temporary password gate missing'}
+    Test-Api GET 'dashboard' 403
+    $client=$adminClient
     Test-Api POST logout 204
     if (Test-Api GET session 200) {throw 'Logged out user still present'}
     $staff=Test-Api POST login 200 @{login='demo02'; password=$password}
@@ -342,6 +358,7 @@ try {
         $env:ConnectionStrings__Provision=$null
         $env:ConnectionStrings__Portal=$null
         $env:PGPASSFILE=$null
+        $env:PORTAL_TEST_EMPLOYEE=$uid
         $env:PORTAL_TEST_PASSWORD=$password
         Push-Location Front
         try {
@@ -349,6 +366,7 @@ try {
             if ($LASTEXITCODE -ne 0) {throw 'Browser tests failed'}
         } finally {
             Pop-Location
+            $env:PORTAL_TEST_EMPLOYEE=$null
             $env:PORTAL_TEST_PASSWORD=$null
         }
     }

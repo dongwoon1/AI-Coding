@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { httpResource, HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { tap } from 'rxjs';
 
-interface Profile { login:string; employee:string; admin:boolean; }
+interface Profile { login:string; employee:string; admin:boolean; pending:boolean; }
 @Injectable({providedIn:'root'})
 export class Session {
   readonly profile = httpResource<Profile|null>(()=>'/api/session');

@@ -42,7 +42,8 @@ app.Use(async (context, next) =>
 });
 
 Sessions.Map(app);
-var api = app.MapGroup("/api").RequireAuthorization();
+app.MapPut("/api/password", Accounts.ChangePassword).RequireAuthorization().RequireRateLimiting("password");
+var api = app.MapGroup("/api").RequireAuthorization(p=>p.RequireAuthenticatedUser().RequireClaim("state","active"));
 Accounts.Map(api);
 DirectoryApi.Map(api);
 Orders.Map(api);

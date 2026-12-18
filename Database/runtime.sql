@@ -113,3 +113,21 @@ CREATE TABLE IF NOT EXISTS production_materials (
 );
 CREATE INDEX IF NOT EXISTS production_materials_job ON production_materials(job);
 GRANT SELECT,INSERT ON warehouse_transfers,production_materials TO portal_app;
+-- This log never includes password hashes or temporary passwords.
+CREATE TABLE IF NOT EXISTS account_events (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ login text NOT NULL REFERENCES accounts,
+ action text NOT NULL CHECK(action IN ('created','temporary','provisioned','changed','enabled','disabled')),
+ actor text NOT NULL REFERENCES accounts,
+ occurred timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS account_event_lookup ON account_events(login,id DESC);
+GRANT SELECT,INSERT ON account_events TO portal_app;
+-- Only changes to the actual password may clear the first-login requirement.
+CREATE OR REPLACE VIEW pending_password_changes AS
+ SELECT login FROM (
+   SELECT DISTINCT ON (login) login,action FROM account_events
+   WHERE action IN ('temporary','created','changed','provisioned')
+   ORDER BY login,id DESC
+ ) changes WHERE action IN ('created','temporary');
+GRANT SELECT ON pending_password_changes TO portal_app;
