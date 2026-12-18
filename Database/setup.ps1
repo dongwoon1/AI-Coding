@@ -38,7 +38,12 @@ if (!(Test-Path "$data\PG_VERSION")) {
 if (!(Test-Path $env:PGPASSFILE)) { throw 'Missing local credentials.' }
 & "$bin\pg_ctl.exe" status -D $data
 if ($LASTEXITCODE -ne 0) {
-    Invoke-PgTool pg_ctl @('start','-D',$data,'-l',"$root\postgres.log",'-o','-h 127.0.0.1 -p 55432','-w')
+    # Start the server in its own console so it cannot keep the caller's output pipe open.
+    $arguments = 'start -D "{0}" -l "{1}" -o "-h 127.0.0.1 -p 55432" -w -t 60' -f $data, "$root\postgres.log"
+    $controller = Start-Process -FilePath "$bin\pg_ctl.exe" -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    if (!$controller.WaitForExit(70000) -or $controller.ExitCode -ne 0) {
+        throw "PostgreSQL could not start. Check $root\postgres.log"
+    }
 }
 $conn = @('-X','-w','-h','127.0.0.1','-p','55432','-U','portal_owner','-v','ON_ERROR_STOP=1')
 Invoke-PgTool psql ($conn + @('-d','postgres','-f',"$PSScriptRoot\create.sql"))
