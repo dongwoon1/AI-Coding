@@ -31,32 +31,40 @@ internal static class Dashboard
         api.MapPost("/announcements", Publish).RequireAuthorization(p => p.RequireRole("admin"));
     }
 
-    private static async Task<IResult> List(int? page, int? size, ClaimsPrincipal user,  NpgsqlDataSource db, CancellationToken ct)
+    private static async Task<IResult> List(IConfiguration config, int? page, int? size, ClaimsPrincipal user,  NpgsqlDataSource db, CancellationToken ct)
     {
         if (!ListPage.TryRead(page,size,user,out var limit,out var offset)) return Results.BadRequest();
         if (page is < 1 or > 1000000) return Results.BadRequest();
         return await PortalDb.Rows(db, """
             SELECT a.code,a.title,left(a.body,600) AS body,length(a.body)>600 AS more,e.name AS author,t.published,
-              CASE WHEN e.code='SYSADMIN' THEN 'admin01@example.invalid' ELSE
-                (SELECT profile->>'email' FROM directory_history WHERE kind='employees' AND code=e.code
-                 ORDER BY revision DESC LIMIT 1) END AS email,count(*) OVER() AS total
+              CASE WHEN e.code<>'SYSADMIN' THEN d.name END AS department,
+              e.code='SYSADMIN' AS external,h.profile->>'position' AS position,
+              coalesce(nullif($3::text,''),CASE WHEN e.code='SYSADMIN' THEN 'admin01@example.invalid' ELSE
+                h.profile->>'email' END) AS email,count(*) OVER() AS total
             FROM announcements a JOIN employees e ON a.author=e.code
+            LEFT JOIN departments d ON d.code=e.department
+            LEFT JOIN LATERAL (SELECT profile FROM directory_history WHERE kind='employees' AND code=e.code
+              ORDER BY revision DESC LIMIT 1) h ON true
             LEFT JOIN announcement_times t ON t.code=a.code
             WHERE portal_visible('announcements',a.code) ORDER BY t.published DESC NULLS LAST,a.code DESC LIMIT $2 OFFSET $1
-            """,ct,offset,limit);
+            """,ct,offset,limit,config["NoticeContact"]??"");
     }
 
-    private static Task<IResult> Detail(string code,NpgsqlDataSource db,CancellationToken ct) =>
+    private static Task<IResult> Detail(IConfiguration config,string code,NpgsqlDataSource db,CancellationToken ct) =>
         PortalDb.Rows(db,"""
             SELECT a.title,a.body,e.name AS author,t.published,
-              CASE WHEN e.code='SYSADMIN' THEN 'admin01@example.invalid' ELSE
-                (SELECT profile->>'email' FROM directory_history WHERE kind='employees' AND code=e.code
-                 ORDER BY revision DESC LIMIT 1) END AS email,
+              CASE WHEN e.code<>'SYSADMIN' THEN d.name END AS department,
+              e.code='SYSADMIN' AS external,h.profile->>'position' AS position,
+              coalesce(nullif($2::text,''),CASE WHEN e.code='SYSADMIN' THEN 'admin01@example.invalid' ELSE
+                h.profile->>'email' END) AS email,
               coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'name',filename,'type',media_type,
                 'size',octet_length(payload)) ORDER BY filename) FROM announcement_files WHERE notice=a.code),'[]') AS files
             FROM announcements a JOIN employees e ON a.author=e.code
+            LEFT JOIN departments d ON d.code=e.department
+            LEFT JOIN LATERAL (SELECT profile FROM directory_history WHERE kind='employees' AND code=e.code
+              ORDER BY revision DESC LIMIT 1) h ON true
             LEFT JOIN announcement_times t ON t.code=a.code WHERE a.code=$1 AND portal_visible('announcements',a.code)
-            """,ct,code);
+            """,ct,code,config["NoticeContact"]??"");
 
     private static async Task<IResult> Download(string code,Guid id,bool? save,HttpContext context,NpgsqlDataSource db,CancellationToken ct)
     {

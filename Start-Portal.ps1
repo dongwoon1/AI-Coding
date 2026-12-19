@@ -10,6 +10,10 @@ $env:PGOPTIONS='-c client_min_messages=warning'
 $env:ASPNETCORE_ENVIRONMENT='Production'
 $env:ConnectionStrings__Portal=$null
 $env:ConnectionStrings__Provision=$null
+$contactFile = Join-Path $PSScriptRoot 'notice-contact.local.conf'
+if (Test-Path -LiteralPath $contactFile) {
+    $env:NoticeContact = (Get-Content -LiteralPath $contactFile -Raw -Encoding UTF8).Trim()
+}
 $env:PortalDemo = $Demo.IsPresent.ToString()
 $folder = if ($Demo) {'AI-Coding-Demo'} else {'AI-Coding'}
 $port = if ($Demo) {55433} else {55432}

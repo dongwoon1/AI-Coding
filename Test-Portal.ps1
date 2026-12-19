@@ -1,4 +1,5 @@
 param([switch]$Browser)
+$env:NoticeContact='portal@example.invalid'
 $env:PortalDemo='false'
 $env:PayrollMail__Enabled='false'
 $ErrorActionPreference='Stop'

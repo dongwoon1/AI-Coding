@@ -16,7 +16,7 @@ import { Punch } from './punch';
 
 interface PortalModule {id:number;category:string;name:string;description:string}
 interface Summary {sales:number;purchases:number;jobs:number;late:number}
-interface Notice {more:boolean;code:string;title:string;author:string;email:string|null;body:string;published:string|null;total:number}
+interface Notice {more:boolean;code:string;title:string;author:string;department:string|null;position:string|null;external:boolean;email:string|null;body:string;published:string|null;total:number}
 
 @Component({
  selector:'portal-home',

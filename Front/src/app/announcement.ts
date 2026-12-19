@@ -10,7 +10,7 @@ import {DatePipe} from '@angular/common';
 import {t} from './i18n';
 
 interface Article {
- title:string;body:string;author:string;email:string|null;published:string|null;
+ title:string;body:string;author:string;department:string|null;position:string|null;external:boolean;email:string|null;published:string|null;
  files:{id:string;name:string;type:string;size:number}[];
 }
 
@@ -25,7 +25,7 @@ interface Article {
    <article class="panel">
     <span class="eyebrow">{{t('お知らせ')}}</span>
     <h1>{{notice.title}}</h1>
-    <div class="muted"><author-contact [name]="notice.author" [email]="notice.email"/> · {{notice.published|date:'yyyy/MM/dd HH:mm':'+0900'}}</div>
+    <div class="muted"><author-contact [name]="notice.author" [email]="notice.email" [department]="notice.department" [position]="notice.position" [external]="notice.external"/> · {{notice.published|date:'yyyy/MM/dd HH:mm':'+0900'}}</div>
     <p>{{notice.body}}</p>
     @if(windowState.hasValue() && windowState.value()[0];as w){
       <section>
