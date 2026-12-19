@@ -11,3 +11,6 @@ main,.alert{width:90%;max-width:1200px;margin:32px auto}
 .account a{overflow-wrap:anywhere}
 kbd{border:1px solid #ffffff66;padding:1px 5px;border-radius:4px;margin-left:4px}
 @media(max-width:740px){.account{flex-wrap:wrap;gap:9px;font-size:12px;width:100%;justify-content:space-between}.account button{padding:7px 9px}.account a{max-width:38%}kbd{display:none}}
+.language{margin-left:auto;padding:7px 10px;font-size:14px;color:white;background:#21435f;border:1px solid #91a9bf;border-radius:8px;cursor:pointer}
+@media(max-width:450px){header{gap:8px;padding:12px 4%}.brand{gap:6px;font-size:16px}.language{font-size:13px;padding:6px}.account{gap:5px}}
+@media print{.language{display:none}}

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { Component,ElementRef,viewChild,output,inject,AfterViewInit,computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { httpResource } from '@angular/common/http';
@@ -9,39 +10,39 @@ import { Session } from './session';
 interface Match {area:string;code:string;name:string}
 interface Link {path:string;title:string;admin?:boolean}
 export const sections:Link[]=[
- {path:'',title:'ホーム'},{path:'orders',title:'受注管理'},{path:'purchases',title:'調達・発注'},
- {path:'partners',title:'取引先'},{path:'production',title:'製造・検査'},{path:'inventory',title:'在庫管理'},
- {path:'movements',title:'入出庫履歴'},{path:'items',title:'品目管理'},{path:'warehouses',title:'倉庫管理'},
- {path:'attendance',title:'勤怠管理'},{path:'leave',title:'休暇申請'},
- {path:'employees',title:'社員管理',admin:true},{path:'departments',title:'部署管理',admin:true},
- {path:'reports',title:'月次レポート',admin:true},{path:'accounts',title:'アカウント管理'}
+ {path:'',title:t('ホーム')},{path:'orders',title:t('受注管理')},{path:'purchases',title:t('調達・発注')},
+ {path:'partners',title:t('取引先')},{path:'production',title:t('製造・検査')},{path:'inventory',title:t('在庫管理')},
+ {path:'movements',title:t('入出庫履歴')},{path:'items',title:t('品目管理')},{path:'warehouses',title:t('倉庫管理')},
+ {path:'attendance',title:t('勤怠管理')},{path:'leave',title:t('休暇申請')},
+ {path:'employees',title:t('社員管理'),admin:true},{path:'departments',title:t('部署管理'),admin:true},
+ {path:'reports',title:t('月次レポート'),admin:true},{path:'accounts',title:t('アカウント管理')}
 ];
 
 @Component({
  selector:'portal-navigator',imports:[ReactiveFormsModule,RouterLink],
  template:`
- <dialog #dialog aria-label="業務メニューと横断検索" (close)="closed.emit()">
+ <dialog #dialog aria-label="{{ t('業務メニューと横断検索') }}" (close)="closed.emit()">
   <div class="search">
-    <input autofocus aria-label="業務メニューとデータを検索" type="search" [formControl]="query" maxlength="80" placeholder="業務名・取引先・品目・番号を検索">
-    <button type="button" (click)="dialog.close()">閉じる</button>
+    <input autofocus aria-label="{{ t('業務メニューとデータを検索') }}" type="search" [formControl]="query" maxlength="80" placeholder="{{ t('業務名・取引先・品目・番号を検索') }}">
+    <button type="button" (click)="dialog.close()">{{ t('閉じる') }}</button>
   </div>
   <div class="content">
    @if(links().length){
-    <h2>業務メニュー</h2>
+    <h2>{{ t('業務メニュー') }}</h2>
     <nav>@for(link of links();track link.path){<a [routerLink]="'/'+link.path" (click)="dialog.close()">{{link.title}}</a>}</nav>
    }
    @if(term()){
-    <h2>検索結果</h2>
-    @if(results.error()){<p role="alert">検索できません。入力内容と通信状態をご確認ください。</p>}
+    <h2>{{ t('検索結果') }}</h2>
+    @if(results.error()){<p role="alert">{{ t('検索できません。入力内容と通信状態をご確認ください。') }}</p>}
     @else if(results.hasValue()){
      @for(r of results.value();track r.area+':'+r.code){
        <a class="match" [routerLink]="'/'+r.area" [queryParams]="{q:r.code}" (click)="dialog.close()">
         <span>{{names[r.area]}}</span><strong>{{r.code}}</strong>{{r.name}}
        </a>
-     }@empty{<p class="muted" role="status">該当するデータはありません。</p>}
-    }@else{<p role="status">検索中…</p>}
+     }@empty{<p class="muted" role="status">{{ t('該当するデータはありません。') }}</p>}
+    }@else{<p role="status">{{ t('検索中…') }}</p>}
    }
-   <p class="muted">取引先・品目・受発注・製造指示・溶鋼番号@if(session.profile.value()?.admin){・社員}を検索します。各分類の上位候補を表示します。</p>
+   <p class="muted">{{ t('取引先・品目・受発注・製造指示・溶鋼番号') }}@if(session.profile.value()?.admin){ {{ t('・社員') }} }{{ t('を検索します。各分類の上位候補を表示します。') }}</p>
   </div>
  </dialog>`,
  styles:[`
@@ -62,6 +63,7 @@ export const sections:Link[]=[
  `]
 })
 export class Navigator implements AfterViewInit {
+ readonly t=t;
  readonly closed=output<void>();
  readonly dialog=viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
  readonly session=inject(Session);

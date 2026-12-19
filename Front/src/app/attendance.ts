@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { Component,computed,inject,signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
@@ -15,13 +16,14 @@ interface Shift {started:string;ended:string|null;employee:string;seconds:number
 
 export function duration(seconds:number){
  const minutes=Math.floor(seconds/60);
- return Math.floor(minutes/60)+'時間 '+String(minutes%60).padStart(2,'0')+'分';
+ return Math.floor(minutes/60)+t('時間') + ' '+String(minutes%60).padStart(2,'0')+t('分');
 }
 @Component({
  imports:[DatePipe,MatButtonModule,MatInputModule,MatFormFieldModule,ReactiveFormsModule,RouterLink,Punch],
  templateUrl:'./attendance.html'
 })
 export class Attendance {
+ readonly t=t;
  readonly session=inject(Session);
  readonly duration=duration;
  readonly people=httpResource<Choice[]>(()=>this.session.profile.value()?.admin?'/api/choices/employees':undefined);

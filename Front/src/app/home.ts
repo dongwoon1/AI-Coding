@@ -1,3 +1,4 @@
+import { t, menuLabel, locale } from './i18n';
 import { Component,computed,inject,signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpClient,httpResource } from '@angular/common/http';
@@ -20,6 +21,7 @@ interface Notice {code:string;title:string;author:string;body:string;published:s
  templateUrl:'./home.html',styleUrl:'./home.css'
 })
 export class Home {
+ readonly t=t;
  readonly session=inject(Session);
  private readonly http=inject(HttpClient);
  readonly modules=httpResource<PortalModule[]>(()=>'/api/modules');
@@ -28,7 +30,7 @@ export class Home {
  readonly notices=httpResource<Notice[]>(()=>'/api/announcements?page='+this.page());
  readonly search=new FormControl('',{nonNullable:true});
  private readonly query=toSignal(this.search.valueChanges,{initialValue:''});
- readonly today=new Intl.DateTimeFormat('ja-JP',{dateStyle:'full',timeZone:'Asia/Tokyo'}).format(new Date());
+ readonly today=new Intl.DateTimeFormat(locale,{dateStyle:'full',timeZone:'Asia/Tokyo'}).format(new Date());
  readonly routes:Record<number,string>={1:'/orders',2:'/partners',3:'/production',4:'/purchases',5:'/inventory',6:'/employees',7:'/attendance',8:'/accounts'};
  readonly icons:Record<number,string>={
    1:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4',
@@ -42,7 +44,9 @@ export class Home {
  };
  readonly results=computed(()=>{
    const term=this.query().trim();
-   return this.modules.hasValue()?this.modules.value().filter(item=>
+   return this.modules.hasValue()?this.modules.value().map(item=>({...item,
+      category:menuLabel(item.category), name:menuLabel(item.name),description:menuLabel(item.description)
+    })).filter(item=>
      !!this.routes[item.id] && (item.id!==6||this.session.profile.value()?.admin) &&
      [item.name,item.category,item.description].some(value=>value.includes(term))):[];
  });
@@ -56,11 +60,11 @@ export class Home {
  });
  publish(){
    if(this.busy()||this.form.invalid)return;
-   if(!confirm('全社員にお知らせを掲載しますか？'))return;
+   if(!confirm(t('全社員にお知らせを掲載しますか？')))return;
    this.busy.set(true);this.error.set('');
    this.http.post('/api/announcements',this.form.getRawValue()).subscribe({
-     next:()=>{this.busy.set(false);this.writing.set(false);this.form.reset();this.page.set(1);this.notices.reload();this.confirmation.set('お知らせを掲載しました。');},
-     error:()=>{this.busy.set(false);this.error.set('掲載できませんでした。内容を確認してください。');}
+     next:()=>{this.busy.set(false);this.writing.set(false);this.form.reset();this.page.set(1);this.notices.reload();this.confirmation.set(t('お知らせを掲載しました。'));},
+     error:()=>{this.busy.set(false);this.error.set(t('掲載できませんでした。内容を確認してください。'));}
    });
  }
 }

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
@@ -20,18 +21,19 @@ interface Entry extends Choice { profile?:Record<string,string>|null; extra:stri
  templateUrl:'./directory.html'
 })
 export class Directory {
+ readonly t=t;
  readonly session=inject(Session);
  private readonly http=inject(HttpClient);
  private readonly fb=inject(FormBuilder).nonNullable;
  readonly kind=inject(ActivatedRoute).snapshot.routeConfig!.path!;
- readonly title:Record<string,string>={partners:'取引先管理',employees:'社員管理',departments:'部署管理',items:'品目管理',warehouses:'倉庫管理'};
- readonly extra=this.kind==='employees'?'部署':this.kind==='items'?'単位':'';
+ readonly title:Record<string,string>={partners:t('取引先管理'),employees:t('社員管理'),departments:t('部署管理'),items:t('品目管理'),warehouses:t('倉庫管理')};
+ readonly extra=this.kind==='employees'?t('部署'):this.kind==='items'?t('単位'):'';
  readonly page=signal(1);
  readonly search=new FormControl('',{nonNullable:true});
  readonly term=toSignal(this.search.valueChanges.pipe(debounceTime(240),map(s=>s.trim()),distinctUntilChanged(),tap(()=>this.page.set(1))),{initialValue:''});
  readonly entries=httpResource<Entry[]>(()=>'/api/directory/'+this.kind+'?q='+encodeURIComponent(this.term())+'&page='+this.page());
  readonly departments=httpResource<Choice[]>(()=>this.kind==='employees'?'/api/choices/departments':undefined);
- readonly labels:Record<string,string>={contact:'担当者',phone:'電話番号',email:'メールアドレス',address:'住所',type:'取引区分',position:'役職',location:'所在地',grade:'鋼種・材質',specification:'規格・寸法',threshold:'補充基準数量'};
+ readonly labels:Record<string,string>={contact:t('担当者'),phone:t('電話番号'),email:t('メールアドレス'),address:t('住所'),type:t('取引区分'),position:t('役職'),location:t('所在地'),grade:t('鋼種・材質'),specification:t('規格・寸法'),threshold:t('補充基準数量')};
  readonly keys=({
     partners:['type','contact','phone','email','address'],employees:['position','phone','email'],
     warehouses:['location','contact','phone'],departments:['location'],items:['grade','specification','threshold']
@@ -54,7 +56,7 @@ export class Directory {
  }
  display(key:string,value?:string){
    if(!value)return '—';
-   return key==='type'?({customer:'販売先',supplier:'仕入先',both:'販売先・仕入先'} as Record<string,string>)[value]:value;
+   return key==='type'?({customer:t('販売先'),supplier:t('仕入先'),both:t('販売先・仕入先')} as Record<string,string>)[value]:value;
  }
  readonly form=this.fb.group({
   code:['',[Validators.required,Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/)]],
@@ -82,12 +84,12 @@ export class Directory {
    this.http.post('/api/directory/'+this.kind,body).subscribe({
      next:()=>{
        this.busy.set(false);this.open.set(false);
-       this.message.set(body.code+' を保存しました。');
+       this.message.set(body.code+' ' + t('を保存しました。'));
        this.entries.reload();
      },
      error:e=>{
        this.busy.set(false);
-       this.error.set(e.status===409?'コードや名称が重複しているか、他のユーザーが更新しました。最新の一覧を確認してください。':'登録できませんでした。入力内容をご確認ください。');
+       this.error.set(e.status===409?t('コードや名称が重複しているか、他のユーザーが更新しました。最新の一覧を確認してください。'):t('登録できませんでした。入力内容をご確認ください。'));
      }
    });
  }

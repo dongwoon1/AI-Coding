@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {InspectionPanel} from './inspection';
 import {Component,inject,signal} from '@angular/core';
@@ -22,6 +23,7 @@ interface Job {
  templateUrl:'./production.html'
 })
 export class Production {
+ readonly t=t;
  readonly session=inject(Session);
  private readonly fb=inject(FormBuilder).nonNullable;
  private readonly http=inject(HttpClient);
@@ -36,7 +38,7 @@ export class Production {
  readonly message=signal('');
  readonly material=signal('');
  issue(job:Job){this.message.set('');this.material.set(job.code);window.scrollTo({top:0,behavior:'smooth'});}
- issued(){this.material.set('');this.message.set('材料払出を記録しました。');}
+ issued(){this.material.set('');this.message.set(t('材料払出を記録しました。'));}
  readonly inspecting=signal<Job|null>(null);
  inspect(job:Job){this.inspecting.set(job);window.scrollTo({top:0,behavior:'smooth'});}
  readonly completion=signal<Source|null>(null);
@@ -68,12 +70,12 @@ export class Production {
     if(this.form.invalid||this.busy())return;
     const data=this.form.getRawValue();
     if(!!data.order!==!!data.line || (data.line!==null && !Number.isInteger(data.line))){
-       this.error.set('受注番号と明細行番号はセットで入力してください。');return;
+       this.error.set(t('受注番号と明細行番号はセットで入力してください。'));return;
     }
     this.busy.set(true);this.error.set('');
     this.http.post('/api/production',{...data,order:data.order||null}).subscribe({
-       next:()=>{this.busy.set(false);this.open.set(false);this.message.set('製造指示を登録しました。');this.filters.reset({q:data.code});this.apply();},
-       error:e=>{this.busy.set(false);this.error.set(e.status===409?'番号の重複、受注残数、納期、品目を確認してください。':'登録できませんでした。入力内容を確認してください。');}
+       next:()=>{this.busy.set(false);this.open.set(false);this.message.set(t('製造指示を登録しました。'));this.filters.reset({q:data.code});this.apply();},
+       error:e=>{this.busy.set(false);this.error.set(e.status===409?t('番号の重複、受注残数、納期、品目を確認してください。'):t('登録できませんでした。入力内容を確認してください。'));}
     });
  }
  finish(job:Job){
@@ -82,6 +84,6 @@ export class Production {
     window.scrollTo({top:0,behavior:'smooth'});
  }
  posted(){
-    this.completion.set(null);this.message.set('製造完了と入庫を記録しました。');this.apply();
+    this.completion.set(null);this.message.set(t('製造完了と入庫を記録しました。'));this.apply();
  }
 }

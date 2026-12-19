@@ -1,3 +1,4 @@
+import { t,language } from './i18n';
 import {Component,computed,signal} from '@angular/core';
 import {httpResource} from '@angular/common/http';
 import {RouterLink} from '@angular/router';
@@ -18,6 +19,8 @@ interface Partner extends Values {code:string;name:string;orders:number}
  styleUrl:'./reports.css'
 })
 export class Reports {
+ readonly t=t;
+ readonly language=language;
  readonly month=signal(tokyoDate().slice(0,7));
  readonly period=new FormControl(this.month(),{nonNullable:true,validators:[Validators.required,Validators.pattern(/^\d{4}-(0[1-9]|1[0-2])$/)]});
  readonly tab=signal<'daily'|'partners'>('daily');
@@ -28,7 +31,7 @@ export class Reports {
  readonly totals=computed(()=>{
     const keys=['sold','bought','unshipped','inbound'] as const;
     return keys.map((key,index)=>({
-        label:['受注額','発注額','未出荷額','未入荷額'][index],
+        label:[t('受注額'),t('発注額'),t('未出荷額'),t('未入荷額')][index],
         value:amountText(this.rows().reduce((total,row)=>total+scaledAmount(row[key]),0n))
     }));
  });

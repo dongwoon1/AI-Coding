@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import {Component,inject,signal} from '@angular/core';
 import {DatePipe} from '@angular/common';
 import {HttpClient,httpResource} from '@angular/common/http';
@@ -18,6 +19,7 @@ interface LeaveRequest {
  templateUrl:'./leave.html',styles:['.note{overflow-wrap:anywhere;white-space:pre-wrap} [aria-pressed=true]{background:#d9f1ea}']
 })
 export class LeavePage {
+ readonly t=t;
  readonly session=inject(Session);
  private readonly fb=inject(FormBuilder).nonNullable;
  private readonly http=inject(HttpClient);
@@ -26,8 +28,8 @@ export class LeavePage {
  readonly status=signal('all');
  readonly filters=this.fb.control('all');
  readonly rows=httpResource<LeaveRequest[]>(()=>'/api/leave?scope='+(this.review()?'review':'self')+'&status='+this.status()+'&page='+this.page());
- readonly states:Record<string,string>={pending:'申請中',approved:'承認済み',rejected:'差戻し',withdrawn:'取下げ'};
- readonly categories:Record<string,string>={paid:'有給休暇',special:'特別休暇',other:'その他'};
+ readonly states:Record<string,string>={pending:t('申請中'),approved:t('承認済み'),rejected:t('差戻し'),withdrawn:t('取下げ')};
+ readonly categories:Record<string,string>={paid:t('有給休暇'),special:t('特別休暇'),other:t('その他')};
  readonly draft=this.fb.group({
    starts:[tokyoDate(),Validators.required],ends:[tokyoDate(),Validators.required],
    category:['paid',Validators.required],note:['',Validators.maxLength(500)]
@@ -53,20 +55,20 @@ export class LeavePage {
  submit(){
    const value=this.draft.getRawValue();
    if(this.busy()||this.draft.invalid||value.ends<value.starts)return;
-   if(!confirm(value.starts+' ～ '+value.ends+' の休暇を申請しますか？'))return;
+   if(!confirm(value.starts+' ～ '+value.ends+' ' + t('の休暇を申請しますか？')))return;
    this.busy.set(true);this.error.set('');
    this.http.post('/api/leave',{...value,id:this.requestId}).subscribe({
-     next:()=>{this.busy.set(false);this.changeScope(false);this.message.set('休暇を申請しました。');},
-     error:e=>{this.busy.set(false);this.error.set(e.status===409?'既存の申請と期間が重複しています。':'申請できません。入力内容を確認してください。');}
+     next:()=>{this.busy.set(false);this.changeScope(false);this.message.set(t('休暇を申請しました。'));},
+     error:e=>{this.busy.set(false);this.error.set(e.status===409?t('既存の申請と期間が重複しています。'):t('申請できません。入力内容を確認してください。'));}
    });
  }
  decide(row:LeaveRequest,status:'withdrawn'|'approved'|'rejected'){
    if(this.busy()||this.comment.invalid||(status==='rejected'&&!this.comment.value.trim()))return;
-   if(!confirm(row.name+' · '+row.starts+' ～ '+row.ends+' の申請を「'+this.states[status]+'」にしますか？'))return;
+   if(!confirm(row.name+' · '+row.starts+' ～ '+row.ends+' ' + t('の申請を「')+this.states[status]+t('」にしますか？')))return;
    this.busy.set(true);this.error.set('');this.message.set('');
    this.http.put('/api/leave/'+row.id,{status,note:this.comment.value}).subscribe({
-     next:()=>{this.busy.set(false);this.apply();this.message.set('申請を「'+this.states[status]+'」に変更しました。');},
-     error:()=>{this.busy.set(false);this.error.set('変更できません。最新の申請状況をご確認ください。');this.rows.reload();}
+     next:()=>{this.busy.set(false);this.apply();this.message.set(t('申請を「')+this.states[status]+t('」に変更しました。'));},
+     error:()=>{this.busy.set(false);this.error.set(t('変更できません。最新の申請状況をご確認ください。'));this.rows.reload();}
    });
  }
 }

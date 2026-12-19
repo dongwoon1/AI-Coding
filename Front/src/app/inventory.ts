@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import {Component, inject, signal} from '@angular/core';
 import {DatePipe,DecimalPipe} from '@angular/common';
 import {httpResource} from '@angular/common/http';
@@ -19,6 +20,7 @@ interface Stock {
  templateUrl:'./inventory.html'
 })
 export class Inventory {
+ readonly t=t;
  readonly history=inject(ActivatedRoute).snapshot.routeConfig?.path==='movements';
  readonly session=inject(Session);
  readonly page=signal(1);
@@ -33,5 +35,5 @@ export class Inventory {
  readonly message=signal('');
  readonly rows=httpResource<Stock[]>(()=>'/api/'+(this.history?'movements':'inventory')+'?page='+this.page()+'&q='+encodeURIComponent(this.term())+(this.history?'':'&low='+this.low()));
  apply(){this.page.set(1);this.term.set(this.search.value.trim());this.rows.reload();}
- posted(balance:number){this.message.set('在庫を更新しました。反映後の数量：'+balance);this.open.set(false);this.apply();}
+ posted(balance:number){this.message.set(t('在庫を更新しました。反映後の数量：')+balance);this.open.set(false);this.apply();}
 }

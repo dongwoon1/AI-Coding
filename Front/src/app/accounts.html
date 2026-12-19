@@ -1,59 +1,59 @@
-@if(!session.profile.value()?.pending){<a class="back" routerLink="/">← ホーム</a>}
-@else{<p class="panel">仮パスワードでログインしています。業務を開始する前に自分のパスワードを設定してください。</p>}
-<div class="heading"><h1>アカウント管理</h1>
-@if(session.profile.value()?.admin){<button mat-flat-button [disabled]="busy()" (click)="target.set('');temporary.reset();create.reset();creating.set(!creating())">{{creating()?'閉じる':'＋ 社員アカウント'}}</button>}
+@if(!session.profile.value()?.pending){<a class="back" routerLink="/">{{ t('← ホーム') }}</a>}
+@else{<p class="panel">{{ t('仮パスワードでログインしています。業務を開始する前に自分のパスワードを設定してください。') }}</p>}
+<div class="heading"><h1>{{ t('アカウント管理') }}</h1>
+@if(session.profile.value()?.admin){<button mat-flat-button [disabled]="busy()" (click)="target.set('');temporary.reset();create.reset();creating.set(!creating())">{{creating()?t('閉じる'):t('＋ 社員アカウント')}}</button>}
 </div>
 @if(error()){<p role="alert">{{error()}}</p>}
 @if(message()){<p role="status" class="success">{{message()}}</p>}
 @if(creating()){
 <form class="panel" [formGroup]="create" (ngSubmit)="add()">
- <h2>社員アカウントの登録</h2>
+ <h2>{{ t('社員アカウントの登録') }}</h2>
  <div class="fields">
- <mat-form-field appearance="outline"><mat-label>ログインID</mat-label><input matInput formControlName="login" autocomplete="off"><mat-hint>英数字と . _ - で2～64文字</mat-hint></mat-form-field>
- <mat-form-field appearance="outline"><mat-label>社員コード</mat-label><input matInput formControlName="employee"></mat-form-field>
- <mat-form-field appearance="outline"><mat-label>初期パスワード</mat-label><input matInput type="password" autocomplete="new-password" formControlName="password"><mat-hint>12～128文字</mat-hint></mat-form-field>
- </div><button mat-flat-button [disabled]="busy()||create.invalid">登録する</button>
+ <mat-form-field appearance="outline"><mat-label>{{ t('ログインID') }}</mat-label><input matInput formControlName="login" autocomplete="off"><mat-hint>{{ t('英数字と . _ - で2～64文字') }}</mat-hint></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>{{ t('社員コード') }}</mat-label><input matInput formControlName="employee"></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>{{ t('初期パスワード') }}</mat-label><input matInput type="password" autocomplete="new-password" formControlName="password"><mat-hint>{{ t('12～128文字') }}</mat-hint></mat-form-field>
+ </div><button mat-flat-button [disabled]="busy()||create.invalid">{{ t('登録する') }}</button>
 </form>
 }
 @if(target()){
 <form class="panel" [formGroup]="temporary" (ngSubmit)="issue()">
- <h2>仮パスワード発行 · {{target()}}</h2>
- <p>初回ログイン時に変更が必要です。無効なアカウントは別途有効にしてください。</p>
+ <h2>{{ t('仮パスワード発行 ·') }} {{target()}}</h2>
+ <p>{{ t('初回ログイン時に変更が必要です。無効なアカウントは別途有効にしてください。') }}</p>
  <div class="fields">
- <mat-form-field appearance="outline"><mat-label>管理者の現在のパスワード</mat-label><input matInput type="password" formControlName="current" autocomplete="current-password"></mat-form-field>
- <mat-form-field appearance="outline"><mat-label>社員の仮パスワード</mat-label><input matInput type="password" formControlName="password" autocomplete="new-password" maxlength="128"><mat-hint>12～128文字</mat-hint></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>{{ t('管理者の現在のパスワード') }}</mat-label><input matInput type="password" formControlName="current" autocomplete="current-password"></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>{{ t('社員の仮パスワード') }}</mat-label><input matInput type="password" formControlName="password" autocomplete="new-password" maxlength="128"><mat-hint>{{ t('12～128文字') }}</mat-hint></mat-form-field>
  </div>
- <button mat-flat-button [disabled]="busy()||temporary.invalid">発行する</button>
- <button type="button" mat-button [disabled]="busy()" (click)="select('')">キャンセル</button>
+ <button mat-flat-button [disabled]="busy()||temporary.invalid">{{ t('発行する') }}</button>
+ <button type="button" mat-button [disabled]="busy()" (click)="select('')">{{ t('キャンセル') }}</button>
 </form>
 }
-@if(accounts.error()){<p role="alert">取得できませんでした。<button mat-button (click)="accounts.reload()">再試行</button></p>}
+@if(accounts.error()){<p role="alert">{{ t('取得できませんでした。') }}<button mat-button (click)="accounts.reload()">{{ t('再試行') }}</button></p>}
 @if(accounts.hasValue()){
 <div class="scroll"><table>
-<thead><tr><th>ログインID</th><th>社員コード</th><th>氏名</th><th>権限</th><th>状態</th><th>操作</th></tr></thead>
+<thead><tr><th>{{ t('ログインID') }}</th><th>{{ t('社員コード') }}</th><th>{{ t('氏名') }}</th><th>{{ t('権限') }}</th><th>{{ t('状態') }}</th><th>{{ t('操作') }}</th></tr></thead>
 <tbody>
 @for(row of accounts.value();track row.login){
-<tr><td>{{row.login}}</td><td>{{row.employee}}</td><td>{{row.name}}</td><td>{{row.admin?'管理者':'社員'}}</td>
-<td><span class="tag" [class.idle]="!row.enabled">{{row.configured?(row.enabled?'有効':'無効'):'初期設定待ち'}}</span> @if(row.pending){<span class="tag idle">要変更</span>}</td>
-<td>@if(!row.admin){<button mat-button [disabled]="busy()" (click)="select(row.login)">仮パスワード発行</button>}@if(!row.admin && row.configured){<button mat-stroked-button [disabled]="busy()" (click)="toggle(row)">{{row.enabled?'無効にする':'有効にする'}}</button>}@else{—}</td></tr>
+<tr><td>{{row.login}}</td><td>{{row.employee}}</td><td>{{row.name}}</td><td>{{row.admin?t('管理者'):t('社員')}}</td>
+<td><span class="tag" [class.idle]="!row.enabled">{{row.configured?(row.enabled?t('有効'):t('無効')):t('初期設定待ち')}}</span> @if(row.pending){<span class="tag idle">{{ t('要変更') }}</span>}</td>
+<td>@if(!row.admin){<button mat-button [disabled]="busy()" (click)="select(row.login)">{{ t('仮パスワード発行') }}</button>}@if(!row.admin && row.configured){<button mat-stroked-button [disabled]="busy()" (click)="toggle(row)">{{row.enabled?t('無効にする'):t('有効にする')}}</button>}@else{—}</td></tr>
 }
 </tbody></table></div>
-<button mat-button (click)="history.set(!history())">{{history()?'履歴を閉じる':'操作履歴（最新50件）'}}</button>
+<button mat-button (click)="history.set(!history())">{{history()?t('履歴を閉じる'):t('操作履歴（最新50件）')}}</button>
 @if(history()){
- @if(events.error()){<p role="alert">履歴を取得できません。<button mat-button (click)="events.reload()">再試行</button></p>}
+ @if(events.error()){<p role="alert">{{ t('履歴を取得できません。') }}<button mat-button (click)="events.reload()">{{ t('再試行') }}</button></p>}
  @else if(events.hasValue()){
- <div class="scroll"><table><thead><tr><th>日時</th><th>対象ID</th><th>操作</th><th>実行者</th></tr></thead>
+ <div class="scroll"><table><thead><tr><th>{{ t('日時') }}</th><th>{{ t('対象ID') }}</th><th>{{ t('操作') }}</th><th>{{ t('実行者') }}</th></tr></thead>
  <tbody>@for(event of events.value();track event.id){
  <tr><td>{{event.occurred|date:'yyyy/MM/dd HH:mm:ss':'+0900'}}</td><td>{{event.login}}</td><td>{{actions[event.action]}}</td><td>{{event.actor}}</td></tr>
  }</tbody></table></div>}
 }
 }
 <form class="panel" [formGroup]="change" (ngSubmit)="update()">
-<h2>自分のパスワードを変更</h2>
+<h2>{{ t('自分のパスワードを変更') }}</h2>
 <div class="fields">
-<mat-form-field appearance="outline"><mat-label>現在のパスワード</mat-label><input matInput type="password" autocomplete="current-password" formControlName="current"></mat-form-field>
-<mat-form-field appearance="outline"><mat-label>新しいパスワード</mat-label><input matInput type="password" autocomplete="new-password" formControlName="password"><mat-hint>12～128文字</mat-hint></mat-form-field>
-<mat-form-field appearance="outline"><mat-label>新しいパスワード（確認）</mat-label><input matInput type="password" formControlName="confirm" autocomplete="new-password"></mat-form-field>
-</div><p class="muted">変更後、すべての端末で再ログインが必要です。</p>
-<button mat-flat-button [disabled]="busy()||change.invalid">変更してログアウト</button>
+<mat-form-field appearance="outline"><mat-label>{{ t('現在のパスワード') }}</mat-label><input matInput type="password" autocomplete="current-password" formControlName="current"></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{ t('新しいパスワード') }}</mat-label><input matInput type="password" autocomplete="new-password" formControlName="password"><mat-hint>{{ t('12～128文字') }}</mat-hint></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{ t('新しいパスワード（確認）') }}</mat-label><input matInput type="password" formControlName="confirm" autocomplete="new-password"></mat-form-field>
+</div><p class="muted">{{ t('変更後、すべての端末で再ログインが必要です。') }}</p>
+<button mat-flat-button [disabled]="busy()||change.invalid">{{ t('変更してログアウト') }}</button>
 </form>

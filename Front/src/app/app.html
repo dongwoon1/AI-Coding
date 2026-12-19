@@ -2,21 +2,25 @@
   <a routerLink="/" class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
     <path fill="#5ee1bf" d="M1 8 16 0l15 8-15 8zM1 14l15 8 15-8v6l-15 8L1 20z"/>
   </svg>Company Portal</a>
+  <select class="language" #languagePicker [value]="language" [attr.aria-label]="t('言語')" (change)="switchLanguage(languagePicker)">
+    <option value="ko" lang="ko">한국어</option>
+    <option value="ja" lang="ja">日本語</option>
+  </select>
   @if(session.profile.hasValue() && session.profile.value(); as user){
-    <div class="account">@if(!user.pending){<button class="lookup" type="button" (click)="menu.set(true)" aria-haspopup="dialog" aria-keyshortcuts="/">メニュー・検索 <kbd>/</kbd></button><a style="color:inherit" routerLink="/accounts">{{user.login}} · {{user.admin?'管理者':'社員'}}</a>}@else{<span>{{user.login}}</span>}
-    <button type="button" (click)="logout()">ログアウト</button></div>
+    <div class="account">@if(!user.pending){<button class="lookup" type="button" (click)="menu.set(true)" aria-haspopup="dialog" aria-keyshortcuts="/">{{ t('メニュー・検索') }} <kbd>/</kbd></button><a style="color:inherit" routerLink="/accounts">{{user.login}} · {{user.admin?t('管理者'):t('社員')}}</a>}@else{<span>{{user.login}}</span>}
+    <button type="button" (click)="logout()">{{ t('ログアウト') }}</button></div>
   }
 </header>
 @if(error()){<p class="alert" role="alert">{{error()}}</p>}
 @if(session.profile.error()){
-  <div class="loading" role="alert">接続できませんでした。<button type="button" (click)="session.profile.reload()">再試行</button></div>
+  <div class="loading" role="alert">{{ t('接続できませんでした。') }}<button type="button" (click)="session.profile.reload()">{{ t('再試行') }}</button></div>
 } @else if(session.profile.isLoading()){
-  <div class="loading" role="status">接続中…</div>
+  <div class="loading" role="status">{{ t('接続中…') }}</div>
 } @else if(session.profile.value()?.pending){
-  <main>@defer(on immediate){<portal-accounts/>}@placeholder{<p role="status">読み込み中…</p>}</main>
+  <main>@defer(on immediate){<portal-accounts/>}@placeholder{<p role="status">{{ t('読み込み中…') }}</p>}</main>
 } @else if(session.profile.value()){
   @defer(when menu()){@if(menu()){<portal-navigator (closed)="menu.set(false)"/>}}
   <main><router-outlet/></main>
 } @else {
-  @defer(on immediate){<portal-login/>}@placeholder{<p class="loading">読み込み中…</p>}@error{<p role="alert">ログイン画面を読み込めません。ページを再読み込みしてください。</p>}
+  @defer(on immediate){<portal-login/>}@placeholder{<p class="loading">{{ t('読み込み中…') }}</p>}@error{<p role="alert">{{ t('ログイン画面を読み込めません。ページを再読み込みしてください。') }}</p>}
 }

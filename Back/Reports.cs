@@ -47,7 +47,7 @@ internal static class Reports
         api.MapGet("/reports/{section}", Report).RequireAuthorization(p=>p.RequireRole("admin"));
     }
 
-    private static async Task<IResult> Report(string section,string month,bool? csv,NpgsqlDataSource db,CancellationToken ct)
+    private static async Task<IResult> Report(string section,string month,bool? csv,string? lang,NpgsqlDataSource db,CancellationToken ct)
     {
         if (!DateOnly.TryParseExact(month+"-01","yyyy-MM-dd",CultureInfo.InvariantCulture,
             DateTimeStyles.None,out var start) || start.Year is <1900 or >9998 ||
@@ -60,8 +60,16 @@ internal static class Reports
         cmd.Parameters.AddWithValue(end);
         await using var reader=await cmd.ExecuteReaderAsync(ct);
         var output=new StringBuilder("\uFEFF");
-        output.Append(section=="daily"?"日付,受注件数,発注件数":"取引先コード,取引先名,件数");
-        output.Append(",受注額,発注額,未出荷額,未入荷額\r\n");
+        if (lang=="ko")
+        {
+            output.Append(section=="daily"?"날짜,수주 건수,발주 건수":"거래처 코드,거래처명,건수");
+            output.Append(",수주액,발주액,미출하액,미입고액\r\n");
+        }
+        else
+        {
+            output.Append(section=="daily"?"日付,受注件数,発注件数":"取引先コード,取引先名,件数");
+            output.Append(",受注額,発注額,未出荷額,未入荷額\r\n");
+        }
         while (await reader.ReadAsync(ct))
         {
             for(var i=0;i<reader.FieldCount;i++)

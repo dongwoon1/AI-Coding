@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import {Component,inject,input,output,signal} from '@angular/core';
 import {DatePipe} from '@angular/common';
 import {HttpClient,httpResource} from '@angular/common/http';
@@ -16,42 +17,43 @@ interface Inspection {
  template:`
  <section class="panel">
    <div class="toolbar">
-    <h2>品質検査 · {{job()}}</h2>
-    <button mat-button (click)="closed.emit()" [disabled]="busy()">閉じる</button>
+    <h2>{{ t('品質検査 ·') }} {{job()}}</h2>
+    <button mat-button (click)="closed.emit()" [disabled]="busy()">{{ t('閉じる') }}</button>
    </div>
    @if(records.error()){
-     <p role="alert">履歴を読み込めません。<button mat-button (click)="records.reload()">再試行</button></p>
+     <p role="alert">{{ t('履歴を読み込めません。') }}<button mat-button (click)="records.reload()">{{ t('再試行') }}</button></p>
    }@else if(records.hasValue()){
     @let history=records.value();
     @if(!completed() && session.profile.value()?.admin){
     <form [formGroup]="form" (ngSubmit)="inspect()">
      <div class="fields">
-      <mat-form-field appearance="outline"><mat-label>溶鋼番号（ヒート番号）</mat-label><input matInput formControlName="heat" maxlength="48"></mat-form-field>
-      <mat-form-field appearance="outline"><mat-label>判定</mat-label>
-       <select matNativeControl formControlName="verdict"><option value="">選択してください</option><option value="hold">保留</option><option value="pass">合格</option></select>
+      <mat-form-field appearance="outline"><mat-label>{{ t('溶鋼番号（ヒート番号）') }}</mat-label><input matInput formControlName="heat" maxlength="48"></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>{{ t('判定') }}</mat-label>
+       <select matNativeControl formControlName="verdict"><option value="">{{ t('選択してください') }}</option><option value="hold">{{ t('保留') }}</option><option value="pass">{{ t('合格') }}</option></select>
       </mat-form-field>
      </div>
-     <mat-form-field appearance="outline" style="width:100%"><mat-label>検査内容・判定根拠</mat-label><textarea matInput rows="3" formControlName="note" maxlength="1000"></textarea></mat-form-field>
-     <p class="muted">保留中は製造完了・入庫を登録できません。再検査は新しい記録として追加されます。</p>
-     <button mat-flat-button [disabled]="form.invalid||busy()||records.isLoading()">検査結果を記録</button>
+     <mat-form-field appearance="outline" style="width:100%"><mat-label>{{ t('検査内容・判定根拠') }}</mat-label><textarea matInput rows="3" formControlName="note" maxlength="1000"></textarea></mat-form-field>
+     <p class="muted">{{ t('保留中は製造完了・入庫を登録できません。再検査は新しい記録として追加されます。') }}</p>
+     <button mat-flat-button [disabled]="form.invalid||busy()||records.isLoading()">{{ t('検査結果を記録') }}</button>
     </form>
     }
     @if(error()){<p role="alert">{{error()}}</p>}
     @if(message()){<p class="success" role="status">{{message()}}</p>}
-    <h3>検査履歴</h3>
+    <h3>{{ t('検査履歴') }}</h3>
     @for(r of history;track r.id){
      <article>
        <div class="actions">
-        <span class="tag" [class.idle]="r.verdict==='hold'">{{r.verdict==='hold'?'保留':'合格'}}</span>
+        <span class="tag" [class.idle]="r.verdict==='hold'">{{r.verdict==='hold'?t('保留'):t('合格')}}</span>
         <strong>{{r.heat}}</strong><span class="muted">{{r.inspected|date:'yyyy/MM/dd HH:mm':'+0900'}} · {{r.name}} ({{r.inspector}})</span>
        </div>
        <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{r.note}}</p>
      </article>
-    }@empty{<p class="muted">検査記録はありません。</p>}
-   }@else{<p role="status">検査履歴を取得中…</p>}
+    }@empty{<p class="muted">{{ t('検査記録はありません。') }}</p>}
+   }@else{<p role="status">{{ t('検査履歴を取得中…') }}</p>}
  </section>`
 })
 export class InspectionPanel {
+ readonly t=t;
  readonly job=input.required<string>();
  readonly completed=input.required<boolean>();
  readonly closed=output<void>();
@@ -71,12 +73,12 @@ export class InspectionPanel {
  inspect(){
     if(this.busy()||this.form.invalid||!this.records.hasValue()||this.records.isLoading())return;
     const previous=this.records.value()[0]?.id??0;
-    if(!confirm('検査結果を記録しますか？'))return;
+    if(!confirm(t('検査結果を記録しますか？')))return;
     this.busy.set(true);this.error.set('');this.message.set('');
     const data=this.form.getRawValue();
     this.http.post(this.path(),{...data,previous}).subscribe({
-      next:()=>{this.form.reset({heat:data.heat});this.busy.set(false);this.message.set('判定を記録しました。');this.records.reload();this.changed.emit();},
-      error:()=>{this.busy.set(false);this.error.set('登録できません。最新の判定と完了状態を確認してください。');this.records.reload();this.changed.emit();}
+      next:()=>{this.form.reset({heat:data.heat});this.busy.set(false);this.message.set(t('判定を記録しました。'));this.records.reload();this.changed.emit();},
+      error:()=>{this.busy.set(false);this.error.set(t('登録できません。最新の判定と完了状態を確認してください。'));this.records.reload();this.changed.emit();}
     });
  }
 }

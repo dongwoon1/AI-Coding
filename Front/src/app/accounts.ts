@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { HttpClient, httpResource } from '@angular/common/http';
@@ -16,6 +17,7 @@ interface Account { login:string;employee:string;name:string;admin:boolean;enabl
  templateUrl:'./accounts.html'
 })
 export class Accounts {
+ readonly t=t;
  private readonly http=inject(HttpClient);
  readonly session=inject(Session);
  private readonly fb=inject(FormBuilder).nonNullable;
@@ -24,7 +26,7 @@ export class Accounts {
  readonly history=signal(false);
  readonly events=httpResource<{id:number;login:string;actor:string;action:string;occurred:string}[]>(()=>
     this.history() && this.session.profile.value()?.admin?'/api/accounts/events':undefined);
- readonly actions:Record<string,string>={created:'新規登録',temporary:'仮パスワード発行',provisioned:'ローカル設定',changed:'パスワード変更',enabled:'有効化',disabled:'無効化'};
+ readonly actions:Record<string,string>={created:t('新規登録'),temporary:t('仮パスワード発行'),provisioned:t('ローカル設定'),changed:t('パスワード変更'),enabled:t('有効化'),disabled:t('無効化')};
  readonly target=signal('');
  readonly temporary=this.fb.group({current:['',this.rules],password:['',this.rules]});
  select(login:string){
@@ -34,9 +36,9 @@ export class Accounts {
  issue(){
    if(this.temporary.invalid||!this.target()||this.busy())return;
    const login=this.target();
-   if(!confirm(login+' に仮パスワードを発行しますか？現在のログインは無効になります。'))return;
+   if(!confirm(login+' ' + t('に仮パスワードを発行しますか？現在のログインは無効になります。')))return;
    this.save('PUT','accounts/'+encodeURIComponent(login)+'/temporary',this.temporary.getRawValue(),()=>{
-     this.select('');this.accounts.reload();this.message.set(login+' に仮パスワードを発行しました。有効・無効の状態は変更されません。');
+     this.select('');this.accounts.reload();this.message.set(login+' ' + t('に仮パスワードを発行しました。有効・無効の状態は変更されません。'));
    });
  }
  readonly create=this.fb.group({
@@ -53,26 +55,26 @@ export class Accounts {
     this.busy.set(true);this.error.set('');this.message.set('');
     this.http.request(method,'/api/'+path,{body}).subscribe({
       next:()=>{this.busy.set(false);this.events.reload();done();},
-      error:e=>{this.busy.set(false);this.temporary.controls.current.reset();this.change.controls.current.reset();this.error.set(e.status===409?'登録済みです。IDと社員コードをご確認ください。':
-      e.status===429?'しばらく待ってから再試行してください。':'変更できません。入力内容と権限を確認してください。');}
+      error:e=>{this.busy.set(false);this.temporary.controls.current.reset();this.change.controls.current.reset();this.error.set(e.status===409?t('登録済みです。IDと社員コードをご確認ください。'):
+      e.status===429?t('しばらく待ってから再試行してください。'):t('変更できません。入力内容と権限を確認してください。'));}
     });
  }
  add(){
    if(this.create.invalid) return;
    this.save('POST','accounts',this.create.getRawValue(),()=>{
-     this.accounts.reload();this.create.reset();this.creating.set(false);this.message.set('アカウントを登録しました。');
+     this.accounts.reload();this.create.reset();this.creating.set(false);this.message.set(t('アカウントを登録しました。'));
    });
  }
  toggle(account:Account){
-   if(!confirm(account.login+' を'+(account.enabled?'無効':'有効')+'にしますか？'))return;
+   if(!confirm(account.login+' ' + t('を')+(account.enabled?t('無効'):t('有効'))+t('にしますか？')))return;
    this.save('PUT','accounts/'+encodeURIComponent(account.login)+'/enabled',{enabled:!account.enabled},()=>{
-      this.accounts.reload();this.message.set('アカウントの状態を変更しました。');
+      this.accounts.reload();this.message.set(t('アカウントの状態を変更しました。'));
    });
  }
  update(){
    if(this.change.invalid)return;
    const {current,password,confirm}=this.change.getRawValue();
-   if(password!==confirm||password===current){this.error.set('現在とは異なるパスワードを確認欄と同じ内容で入力してください。');return;}
+   if(password!==confirm||password===current){this.error.set(t('現在とは異なるパスワードを確認欄と同じ内容で入力してください。'));return;}
    this.save('PUT','password',{current,password},()=>{this.change.reset();this.session.profile.reload();});
  }
 }

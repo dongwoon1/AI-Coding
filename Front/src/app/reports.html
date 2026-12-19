@@ -1,40 +1,40 @@
-<a class="back" routerLink="/">← ホーム</a>
-<div class="heading"><div><span class="eyebrow">Monthly report</span><h1>月次取引レポート</h1></div>
+<a class="back" routerLink="/">{{ t('← ホーム') }}</a>
+<div class="heading"><div><span class="eyebrow">Monthly report</span><h1>{{ t('月次取引レポート') }}</h1></div>
 <form class="actions" (submit)="$event.preventDefault();apply()">
-<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>対象月</mat-label>
+<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('対象月') }}</mat-label>
 <input matInput type="month" [formControl]="period" min="1900-01" max="9998-12"></mat-form-field>
-<button mat-flat-button [disabled]="period.invalid">表示</button></form></div>
-@if(daily.error()){<p role="alert">レポートを取得できません。管理者権限と接続をご確認ください。</p>}
+<button mat-flat-button [disabled]="period.invalid">{{ t('表示') }}</button></form></div>
+@if(daily.error()){<p role="alert">{{ t('レポートを取得できません。管理者権限と接続をご確認ください。') }}</p>}
 @else if(daily.hasValue()){
- <h2>{{month()}} · 取引集計（円）</h2>
+ <h2>{{month()}} {{ t('· 取引集計（円）') }}</h2>
  <div class="summary">
  @for(t of totals();track t.label){<div class="panel"><span class="muted">{{t.label}}</span><strong>{{t.value}}</strong></div>}
  </div>
- <p class="muted">受発注日が対象月の伝票を集計します。取消済みは除外し、未出荷・未入荷額は現在の残数量と単価から算出します。</p>
+ <p class="muted">{{ t('受発注日が対象月の伝票を集計します。取消済みは除外し、未出荷・未入荷額は現在の残数量と単価から算出します。') }}</p>
  <section class="panel">
- <div class="toolbar"><h2>日別推移</h2><div class="actions"><span class="sold">● 受注額</span><span class="bought">● 発注額</span></div></div>
- <div class="chart" aria-label="日別の受注額・発注額。数値は日別明細を参照してください。">
+ <div class="toolbar"><h2>{{ t('日別推移') }}</h2><div class="actions"><span class="sold">{{ t('● 受注額') }}</span><span class="bought">{{ t('● 発注額') }}</span></div></div>
+ <div class="chart" aria-label="{{ t('日別の受注額・発注額。数値は日別明細を参照してください。') }}">
  @for(d of rows();track d.day){
- <div class="day" [title]="d.day+' 受注額 '+money(d.sold)+'円 ／ 発注額 '+money(d.bought)+'円'">
+ <div class="day" [title]="d.day+' ' + t('受注額') + ' '+money(d.sold)+t('円 ／ 発注額') + ' '+money(d.bought)+t('円')">
  <div class="bars"><i [style.height.%]="+d.sold/max()*100"></i><i [style.height.%]="+d.bought/max()*100"></i></div>
  <small>{{d.day.slice(-2)}}</small>
  </div>}
  </div>
  </section>
  <div class="toolbar">
- <div class="actions"><button mat-stroked-button [attr.aria-pressed]="tab()==='daily'" (click)="tab.set('daily')">日別明細</button>
- <button mat-stroked-button [attr.aria-pressed]="tab()==='partners'" (click)="tab.set('partners')">取引先別</button></div>
+ <div class="actions"><button mat-stroked-button [attr.aria-pressed]="tab()==='daily'" (click)="tab.set('daily')">{{ t('日別明細') }}</button>
+ <button mat-stroked-button [attr.aria-pressed]="tab()==='partners'" (click)="tab.set('partners')">{{ t('取引先別') }}</button></div>
  <div class="actions">
- <a mat-stroked-button [href]="'/api/reports/'+tab()+'?month='+month()+'&csv=true'" download>CSVを保存</a>
- <button mat-flat-button (click)="print()">印刷</button>
+ <a mat-stroked-button [href]="'/api/reports/'+tab()+'?month='+month()+'&csv=true&lang='+language" download>{{ t('CSVを保存') }}</a>
+ <button mat-flat-button (click)="print()">{{ t('印刷') }}</button>
  </div></div>
- @if(tab()==='partners' && partners.error()){<p role="alert">取引先別の集計を取得できません。</p>}
- @else if(tab()==='partners'&&!partners.hasValue()){<p role="status">集計中…</p>}
+ @if(tab()==='partners' && partners.error()){<p role="alert">{{ t('取引先別の集計を取得できません。') }}</p>}
+ @else if(tab()==='partners'&&!partners.hasValue()){<p role="status">{{ t('集計中…') }}</p>}
  @else{
  <div class="scroll"><table>
  <thead><tr>
- @if(tab()==='daily'){<th>日付</th><th class="numeric">受注件数</th><th class="numeric">発注件数</th>}
- @else{<th>取引先コード</th><th>取引先</th><th class="numeric">件数</th>}
+ @if(tab()==='daily'){<th>{{ t('日付') }}</th><th class="numeric">{{ t('受注件数') }}</th><th class="numeric">{{ t('発注件数') }}</th>}
+ @else{<th>{{ t('取引先コード') }}</th><th>{{ t('取引先') }}</th><th class="numeric">{{ t('件数') }}</th>}
  @for(t of totals();track t.label){<th class="numeric">{{t.label}}</th>}
  </tr></thead>
  <tbody>
@@ -45,7 +45,7 @@
  }@else if(partners.hasValue()){
  @for(p of partners.value();track p.code){
  <tr><td>{{p.code}}</td><td>{{p.name}}</td><td class="numeric">{{p.orders}}</td><td class="numeric">{{money(p.sold)}}</td><td class="numeric">{{money(p.bought)}}</td><td class="numeric">{{money(p.unshipped)}}</td><td class="numeric">{{money(p.inbound)}}</td></tr>
- }@empty{<tr><td colspan="7" class="empty">この月の取引はありません。</td></tr>}
+ }@empty{<tr><td colspan="7" class="empty">{{ t('この月の取引はありません。') }}</td></tr>}
  }
  </tbody></table></div>}
-}@else{<p role="status">集計中…</p>}
+}@else{<p role="status">{{ t('集計中…') }}</p>}

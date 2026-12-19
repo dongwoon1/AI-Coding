@@ -1,26 +1,26 @@
-<a class="back" routerLink="/">← ホーム</a>
-<div class="heading"><div><span class="eyebrow">Production</span><h1>製造管理</h1></div>
-<div class="actions"><a mat-stroked-button routerLink="/orders">受注一覧</a><a mat-stroked-button routerLink="/inventory">在庫一覧</a>
-@if(session.profile.value()?.admin){<button mat-flat-button [disabled]="open()||!!completion()||!!inspecting()||!!material()" (click)="create()">＋ 製造指示</button>}
+<a class="back" routerLink="/">{{ t('← ホーム') }}</a>
+<div class="heading"><div><span class="eyebrow">Production</span><h1>{{ t('製造管理') }}</h1></div>
+<div class="actions"><a mat-stroked-button routerLink="/orders">{{ t('受注一覧') }}</a><a mat-stroked-button routerLink="/inventory">{{ t('在庫一覧') }}</a>
+@if(session.profile.value()?.admin){<button mat-flat-button [disabled]="open()||!!completion()||!!inspecting()||!!material()" (click)="create()">{{ t('＋ 製造指示') }}</button>}
 </div></div>
 @if(open()){
 <form class="panel" [formGroup]="form" (ngSubmit)="submit()">
-<h2>製造指示を登録</h2>
+<h2>{{ t('製造指示を登録') }}</h2>
 <div class="fields">
-<mat-form-field appearance="outline"><mat-label>指示番号</mat-label><input matInput formControlName="code" maxlength="32"><mat-error>英数字で始まる英数字・_・- を入力</mat-error></mat-form-field>
-<mat-form-field appearance="outline"><mat-label>製品</mat-label><select matNativeControl formControlName="product"><option value="">選択してください</option>
+<mat-form-field appearance="outline"><mat-label>{{ t('指示番号') }}</mat-label><input matInput formControlName="code" maxlength="32"><mat-error>{{ t('英数字で始まる英数字・_・- を入力') }}</mat-error></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{ t('製品') }}</mat-label><select matNativeControl formControlName="product"><option value="">{{ t('選択してください') }}</option>
 @for(item of items.hasValue()?items.value():[];track item.code){<option [value]="item.code">{{item.name}} ({{item.code}})</option>}
 </select></mat-form-field>
-<mat-form-field appearance="outline"><mat-label>製造数量</mat-label><input type="number" min="0.001" step="0.001" matInput formControlName="quantity"><mat-error>正数・小数3桁まで</mat-error></mat-form-field>
-<mat-form-field appearance="outline"><mat-label>納期</mat-label><input type="date" matInput formControlName="due"></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{ t('製造数量') }}</mat-label><input type="number" min="0.001" step="0.001" matInput formControlName="quantity"><mat-error>{{ t('正数・小数3桁まで') }}</mat-error></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{ t('納期') }}</mat-label><input type="date" matInput formControlName="due"></mat-form-field>
 </div>
 <div class="fields">
-<mat-form-field appearance="outline"><mat-label>受注番号（任意）</mat-label><input matInput formControlName="order" maxlength="32"></mat-form-field>
-<mat-form-field appearance="outline"><mat-label>明細行番号（任意）</mat-label><input matInput type="number" min="1" step="1" formControlName="line"></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{ t('受注番号（任意）') }}</mat-label><input matInput formControlName="order" maxlength="32"></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{ t('明細行番号（任意）') }}</mat-label><input matInput type="number" min="1" step="1" formControlName="line"></mat-form-field>
 </div>
-@if(items.error()){<p role="alert">品目を取得できません。<button mat-button type="button" (click)="items.reload()">再試行</button></p>}
+@if(items.error()){<p role="alert">{{ t('品目を取得できません。') }}<button mat-button type="button" (click)="items.reload()">{{ t('再試行') }}</button></p>}
 @if(error()){<p role="alert">{{error()}}</p>}
-<div class="actions"><button mat-flat-button [disabled]="busy()">登録する</button><button mat-button type="button" [disabled]="busy()" (click)="open.set(false)">キャンセル</button></div>
+<div class="actions"><button mat-flat-button [disabled]="busy()">{{ t('登録する') }}</button><button mat-button type="button" [disabled]="busy()" (click)="open.set(false)">{{ t('キャンセル') }}</button></div>
 </form>}
 @if(material();as code){<portal-movement [materialFor]="code" (closed)="material.set('')" (posted)="issued()"/>}
 @if(inspecting();as job){<portal-inspection [job]="job.code" [completed]="!!job.completed" (closed)="inspecting.set(null)" (changed)="rows.reload()"/>}
@@ -28,26 +28,26 @@
 @if(message()){<p role="status" class="success">{{message()}}</p>}
 <form class="toolbar" [formGroup]="filters" (ngSubmit)="apply()">
 <div class="actions">
-<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>番号・品目・溶鋼番号</mat-label><input type="search" matInput formControlName="q" maxlength="100"></mat-form-field>
-<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>状態</mat-label><select matNativeControl formControlName="status"><option value="all">すべて</option><option value="open">未完了</option><option value="hold">検査保留</option><option value="late">納期超過</option><option value="done">完了</option></select></mat-form-field>
+<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('番号・品目・溶鋼番号') }}</mat-label><input type="search" matInput formControlName="q" maxlength="100"></mat-form-field>
+<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('状態') }}</mat-label><select matNativeControl formControlName="status"><option value="all">{{ t('すべて') }}</option><option value="open">{{ t('未完了') }}</option><option value="hold">{{ t('検査保留') }}</option><option value="late">{{ t('納期超過') }}</option><option value="done">{{ t('完了') }}</option></select></mat-form-field>
 </div>
-<div class="actions"><button mat-flat-button>検索</button><button type="button" mat-button (click)="filters.reset();apply()">クリア</button></div>
+<div class="actions"><button mat-flat-button>{{ t('検索') }}</button><button type="button" mat-button (click)="filters.reset();apply()">{{ t('クリア') }}</button></div>
 </form>
-@if(rows.error()){<p role="alert">取得できません。<button mat-button (click)="rows.reload()">再試行</button></p>}
+@if(rows.error()){<p role="alert">{{ t('取得できません。') }}<button mat-button (click)="rows.reload()">{{ t('再試行') }}</button></p>}
 @else if(rows.hasValue()){
 @let list=rows.value();
 <div class="scroll"><table>
-<thead><tr><th>指示番号</th><th>受注 / 明細</th><th>製品</th><th class="numeric">製造数量</th><th>納期</th><th>状態</th><th>品質検査</th><th>入庫先 / 操作</th></tr></thead>
+<thead><tr><th>{{ t('指示番号') }}</th><th>{{ t('受注 / 明細') }}</th><th>{{ t('製品') }}</th><th class="numeric">{{ t('製造数量') }}</th><th>{{ t('納期') }}</th><th>{{ t('状態') }}</th><th>{{ t('品質検査') }}</th><th>{{ t('入庫先 / 操作') }}</th></tr></thead>
 <tbody>
 @for(row of list;track row.code){
-<tr><td>{{row.code}}<br><a routerLink="/movements" [queryParams]="{q:row.code}">入出庫履歴</a></td><td>{{row.reference||'—'}} @if(row.line){ / {{row.line}} }</td><td>{{row.name}} ({{row.product}})</td>
+<tr><td>{{row.code}}<br><a routerLink="/movements" [queryParams]="{q:row.code}">{{ t('入出庫履歴') }}</a></td><td>{{row.reference||'—'}} @if(row.line){ / {{row.line}} }</td><td>{{row.name}} ({{row.product}})</td>
 <td class="numeric">{{row.quantity|number:'1.0-3'}} {{row.unit}}</td><td>{{row.due}}</td>
-<td><span class="tag" [class.idle]="!row.completed">{{row.completed?'完了':today > row.due?'納期超過':'未完了'}}</span></td>
-<td><button mat-button (click)="inspect(row)" [disabled]="open()||!!completion()||!!inspecting()||!!material()">{{row.verdict==='hold'?'保留':row.verdict==='pass'?'合格':'検査記録'}}</button> {{row.heat}}</td>
-<td>@if(!row.completed&&session.profile.value()?.admin){<button mat-button [disabled]="open()||!!completion()||!!inspecting()||!!material()" (click)="issue(row)">材料払出</button>}@if(row.completed){ {{row.warehouse}} · {{row.completed|date:'yyyy/MM/dd':'+0900'}} }
-@else if(row.verdict==='hold'){保留中}@else if(session.profile.value()?.admin){<button mat-button [disabled]="open()||!!completion()||!!inspecting()||!!material()" (click)="finish(row)">完了・入庫</button>}@else{—}</td></tr>
-}@empty{<tr><td colspan="8" class="empty">該当する指示はありません。</td></tr>}
+<td><span class="tag" [class.idle]="!row.completed">{{row.completed?t('完了'):today > row.due?t('納期超過'):t('未完了')}}</span></td>
+<td><button mat-button (click)="inspect(row)" [disabled]="open()||!!completion()||!!inspecting()||!!material()">{{row.verdict==='hold'?t('保留'):row.verdict==='pass'?t('合格'):t('検査記録')}}</button> {{row.heat}}</td>
+<td>@if(!row.completed&&session.profile.value()?.admin){<button mat-button [disabled]="open()||!!completion()||!!inspecting()||!!material()" (click)="issue(row)">{{ t('材料払出') }}</button>}@if(row.completed){ {{row.warehouse}} · {{row.completed|date:'yyyy/MM/dd':'+0900'}} }
+@else if(row.verdict==='hold'){ {{ t('保留中') }} }@else if(session.profile.value()?.admin){<button mat-button [disabled]="open()||!!completion()||!!inspecting()||!!material()" (click)="finish(row)">{{ t('完了・入庫') }}</button>}@else{—}</td></tr>
+}@empty{<tr><td colspan="8" class="empty">{{ t('該当する指示はありません。') }}</td></tr>}
 </tbody></table></div>
-<div class="pager"><span>全 {{list[0]?.total??0}} 件</span><div class="actions"><button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">前へ</button>
-{{page()}} ページ<button mat-stroked-button [disabled]="page()*15>=(list[0]?.total??0)" (click)="page.set(page()+1)">次へ</button></div></div>
-}@else{<p role="status">読み込み中…</p>}
+<div class="pager"><span>{{ t('全') }} {{list[0]?.total??0}} {{ t('件') }}</span><div class="actions"><button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">{{ t('前へ') }}</button>
+{{page()}} {{ t('ページ') }}<button mat-stroked-button [disabled]="page()*15>=(list[0]?.total??0)" (click)="page.set(page()+1)">{{ t('次へ') }}</button></div></div>
+}@else{<p role="status">{{ t('読み込み中…') }}</p>}

@@ -22,10 +22,34 @@ test('dashboard, working routes, responsive layout and logout',async({page},info
  await page.goto('/');
  await expect(button(page,'ログイン')).toBeVisible();
  await page.screenshot({path:info.outputPath('login.png')});
+ const picker=page.locator('header select.language');
+ await picker.selectOption('ko');
+ await expect(page.locator('html')).toHaveAttribute('lang','ko');
+ await expect(button(page,'로그인')).toBeVisible();
+ await expect(page.locator('h1')).toHaveText('사내 포털');
+ await page.reload();
+ await expect(button(page,'로그인')).toBeVisible();
+ await picker.selectOption('ja');
+ await expect(button(page,'ログイン')).toBeVisible();
  await login(page);
  await expect(page.locator('.cards a')).toHaveCount(8);
  await expect(page.locator('.metrics a')).toHaveCount(4);
  await page.screenshot({path:info.outputPath('dashboard.png')});
+ await picker.selectOption('ko');
+ await expect(page.getByRole('heading',{name:'업무 메뉴'})).toBeVisible();
+ await expect(page.locator('.cards a')).toHaveCount(8);
+ await page.getByRole('searchbox').fill('제조');
+ await expect(page.locator('.cards h3')).toHaveText('제조 관리');
+ await page.getByRole('searchbox').clear();
+ await page.screenshot({path:info.outputPath('korean.png')});
+ for(const [route,title] of Object.entries({orders:'수주 관리',purchases:'조달·발주 관리',partners:'거래처 관리',employees:'직원 관리',departments:'부서 관리',items:'품목 관리',warehouses:'창고 관리',production:'제조 관리',inventory:'재고 관리',movements:'입출고 이력',attendance:'근태 관리',leave:'휴가 신청',accounts:'계정 관리',reports:'월별 거래 보고서'})){
+   await page.goto('/'+route);
+   await expect(page.locator('main h1')).toHaveText(title);
+   await expect(picker).toHaveValue('ko');
+ }
+ await page.goto('/');
+ await picker.selectOption('ja');
+ await expect(page.getByRole('heading',{name:'業務メニュー'})).toBeVisible();
  await page.keyboard.press('/');
  await expect(page.getByRole('dialog')).toBeVisible();
  await page.getByRole('dialog').getByRole('searchbox').fill('P01');

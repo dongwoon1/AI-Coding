@@ -1,22 +1,22 @@
-<a class="back" routerLink="/">← ホーム</a>
+<a class="back" routerLink="/">{{ t('← ホーム') }}</a>
 <div class="heading"><div><span class="eyebrow">Directory</span><h1>{{title[kind]}}</h1></div>
 <div class="actions">
-@if(kind==='employees'){<a mat-stroked-button routerLink="/departments">部署管理</a>}
-@if(kind==='departments'){<a mat-stroked-button routerLink="/employees">社員管理</a>}
-@if(kind==='items'){<a mat-stroked-button routerLink="/warehouses">倉庫管理</a>}
-@if(kind==='warehouses'){<a mat-stroked-button routerLink="/items">品目管理</a>}
-@if(session.profile.value()?.admin){<button mat-flat-button (click)="show(null)" [disabled]="open()">＋ 新規登録</button>}
+@if(kind==='employees'){<a mat-stroked-button routerLink="/departments">{{ t('部署管理') }}</a>}
+@if(kind==='departments'){<a mat-stroked-button routerLink="/employees">{{ t('社員管理') }}</a>}
+@if(kind==='items'){<a mat-stroked-button routerLink="/warehouses">{{ t('倉庫管理') }}</a>}
+@if(kind==='warehouses'){<a mat-stroked-button routerLink="/items">{{ t('品目管理') }}</a>}
+@if(session.profile.value()?.admin){<button mat-flat-button (click)="show(null)" [disabled]="open()">{{ t('＋ 新規登録') }}</button>}
 </div></div>
 <div id="record-form">
 @if(open()){
 <form class="panel" [formGroup]="form" (ngSubmit)="save()">
-<h2>{{editing()?'登録内容の編集':'新規登録'}}</h2>
+<h2>{{editing()?t('登録内容の編集'):t('新規登録')}}</h2>
 <div class="fields">
-<mat-form-field appearance="outline"><mat-label>コード</mat-label><input matInput formControlName="code" maxlength="32" [readonly]="!!editing()"><mat-error>英数字で始まる英数字・_・- を入力</mat-error></mat-form-field>
-<mat-form-field appearance="outline"><mat-label>{{kind==='employees'?'氏名':'名称'}}</mat-label><input matInput formControlName="name" maxlength="100"><mat-error>名称を入力してください。</mat-error></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{ t('コード') }}</mat-label><input matInput formControlName="code" maxlength="32" [readonly]="!!editing()"><mat-error>{{ t('英数字で始まる英数字・_・- を入力') }}</mat-error></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{kind==='employees'?t('氏名'):t('名称')}}</mat-label><input matInput formControlName="name" maxlength="100"><mat-error>{{ t('名称を入力してください。') }}</mat-error></mat-form-field>
 @if(kind==='employees'){
-<mat-form-field appearance="outline"><mat-label>部署</mat-label>
-<select matNativeControl formControlName="extra"><option value="">選択してください</option>
+<mat-form-field appearance="outline"><mat-label>{{ t('部署') }}</mat-label>
+<select matNativeControl formControlName="extra"><option value="">{{ t('選択してください') }}</option>
 @for(d of departments.hasValue()?departments.value():[];track d.code){<option [value]="d.code">{{d.name}} ({{d.code}})</option>}
 </select></mat-form-field>
 }@else if(extra){
@@ -28,58 +28,58 @@
  <mat-form-field appearance="outline">
   <mat-label>{{labels[key]}}</mat-label>
   @if(key==='type'){
-    <select matNativeControl [formControlName]="key"><option value="">未設定</option><option value="customer">販売先</option><option value="supplier">仕入先</option><option value="both">販売先・仕入先</option></select>
+    <select matNativeControl [formControlName]="key"><option value="">{{ t('未設定') }}</option><option value="customer">{{ t('販売先') }}</option><option value="supplier">{{ t('仕入先') }}</option><option value="both">{{ t('販売先・仕入先') }}</option></select>
   }@else{
     <input matInput [type]="key==='email'?'email':'text'" [formControlName]="key" [maxlength]="key==='phone'?24:160">
   }
-  <mat-error>{{key==='threshold'?'0以上の数値・小数3桁まで':'形式をご確認ください。'}}</mat-error>
+  <mat-error>{{key==='threshold'?t('0以上の数値・小数3桁まで'):t('形式をご確認ください。')}}</mat-error>
  </mat-form-field>
 }
 </div>
-@if(kind==='items' && editing()){<p class="muted">取引履歴と在庫を保護するため、登録後に単位は変更できません。</p>}
-@if(departments.error()){<p role="alert">部署を取得できません。<button type="button" mat-button (click)="departments.reload()">再試行</button></p>}
+@if(kind==='items' && editing()){<p class="muted">{{ t('取引履歴と在庫を保護するため、登録後に単位は変更できません。') }}</p>}
+@if(departments.error()){<p role="alert">{{ t('部署を取得できません。') }}<button type="button" mat-button (click)="departments.reload()">{{ t('再試行') }}</button></p>}
 @if(error()){<p role="alert">{{error()}}</p>}
-<div class="actions"><button mat-flat-button [disabled]="busy()">保存</button>
-<button type="button" mat-button [disabled]="busy()" (click)="open.set(false);entries.reload()">キャンセル</button></div>
+<div class="actions"><button mat-flat-button [disabled]="busy()">{{ t('保存') }}</button>
+<button type="button" mat-button [disabled]="busy()" (click)="open.set(false);entries.reload()">{{ t('キャンセル') }}</button></div>
 </form>
 }
 </div>
 @if(message()){<p class="success" role="status">{{message()}}</p>}
 <div class="toolbar">
-<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>コード・名称・詳細を検索</mat-label><input type="search" maxlength="100" matInput [formControl]="search"></mat-form-field>
-<button mat-button (click)="entries.reload()">一覧を更新</button>
+<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('コード・名称・詳細を検索') }}</mat-label><input type="search" maxlength="100" matInput [formControl]="search"></mat-form-field>
+<button mat-button (click)="entries.reload()">{{ t('一覧を更新') }}</button>
 </div>
-@if(entries.error()){<p role="alert">一覧を取得できません。権限と接続を確認してください。</p>}
+@if(entries.error()){<p role="alert">{{ t('一覧を取得できません。権限と接続を確認してください。') }}</p>}
 @else if(entries.hasValue()){
 @let rows=entries.value();
-<div class="scroll"><table><thead><tr><th>コード</th><th>{{kind==='employees'?'氏名':'名称'}}</th>@if(extra){<th>{{extra}}</th>}<th>{{labels[keys[0]]}}</th><th>操作</th></tr></thead>
+<div class="scroll"><table><thead><tr><th>{{ t('コード') }}</th><th>{{kind==='employees'?t('氏名'):t('名称')}}</th>@if(extra){<th>{{extra}}</th>}<th>{{labels[keys[0]]}}</th><th>{{ t('操作') }}</th></tr></thead>
 <tbody>
 @for(row of rows;track row.code){
 <tr><td>{{row.code}}</td><td>{{row.name}}</td>@if(extra){<td>{{row.label}}</td>}
 <td>{{display(keys[0],row.profile?.[keys[0]])}}</td>
-<td><button mat-button [attr.aria-expanded]="expanded()===row.code" (click)="expanded.set(expanded()===row.code?'':row.code)">{{expanded()===row.code?'閉じる':'詳細'}}</button>
-@if(session.profile.value()?.admin){<button mat-button (click)="show(row)" [disabled]="open()">編集</button>}</td></tr>
+<td><button mat-button [attr.aria-expanded]="expanded()===row.code" (click)="expanded.set(expanded()===row.code?'':row.code)">{{expanded()===row.code?t('閉じる'):t('詳細')}}</button>
+@if(session.profile.value()?.admin){<button mat-button (click)="show(row)" [disabled]="open()">{{ t('編集') }}</button>}</td></tr>
 @if(expanded()===row.code){
 <tr><td [attr.colspan]="extra?5:4" style="background:#f6f9fc;white-space:normal;overflow-wrap:anywhere">
 <div class="fields">
 @for(key of keys;track key){<div><small class="muted">{{labels[key]}}</small><p>{{display(key,row.profile?.[key])}}</p></div>}
 </div>
-@if(kind==='partners'){<div class="actions"><a mat-stroked-button routerLink="/orders" [queryParams]="{partner:row.code}">受注履歴</a><a mat-stroked-button routerLink="/purchases" [queryParams]="{partner:row.code}">発注履歴</a></div>}
+@if(kind==='partners'){<div class="actions"><a mat-stroked-button routerLink="/orders" [queryParams]="{partner:row.code}">{{ t('受注履歴') }}</a><a mat-stroked-button routerLink="/purchases" [queryParams]="{partner:row.code}">{{ t('発注履歴') }}</a></div>}
 @if(session.profile.value()?.admin){
-<details style="margin:14px 0"><summary>変更履歴（最新30件）</summary>
-@if(revisions.error()){<p role="alert">履歴の取得に失敗しました。</p>}
+<details style="margin:14px 0"><summary>{{ t('変更履歴（最新30件）') }}</summary>
+@if(revisions.error()){<p role="alert">{{ t('履歴の取得に失敗しました。') }}</p>}
 @else if(revisions.hasValue()){
 @for(version of revisions.value();track version.revision){
 <p><strong>{{version.recorded|date:'yyyy/MM/dd HH:mm':'+0900'}} · {{version.editor}}</strong>　{{version.name}} {{version.extra}}</p>
 <p class="muted">@for(key of keys;track key){ {{labels[key]}}：{{display(key,version.profile[key])}}　}</p>
-}@empty{<p>初期データの変更履歴はありません。</p>}
+}@empty{<p>{{ t('初期データの変更履歴はありません。') }}</p>}
 }</details>
 }
 </td></tr>}
-}@empty{<tr><td [attr.colspan]="extra?5:4" class="empty">該当するデータはありません。</td></tr>}
+}@empty{<tr><td [attr.colspan]="extra?5:4" class="empty">{{ t('該当するデータはありません。') }}</td></tr>}
 </tbody></table></div>
-<div class="pager"><span>全 {{rows[0]?.total??0}} 件</span>
-<div class="actions"><button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">前へ</button>
-{{page()}} ページ<button mat-stroked-button [disabled]="page()*15>=(rows[0]?.total??0)" (click)="page.set(page()+1)">次へ</button></div>
+<div class="pager"><span>{{ t('全') }} {{rows[0]?.total??0}} {{ t('件') }}</span>
+<div class="actions"><button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">{{ t('前へ') }}</button>
+{{page()}} {{ t('ページ') }}<button mat-stroked-button [disabled]="page()*15>=(rows[0]?.total??0)" (click)="page.set(page()+1)">{{ t('次へ') }}</button></div>
 </div>
-}@else{<p role="status">読み込み中…</p>}
+}@else{<p role="status">{{ t('読み込み中…') }}</p>}

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { Component, inject, signal } from '@angular/core';
 
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -14,6 +15,7 @@ import { Session } from './session';
  styleUrl: './login.css'
 })
 export class Login {
+ readonly t=t;
  readonly session = inject(Session);
  private readonly http = inject(HttpClient);
  readonly busy = signal(false);
@@ -31,8 +33,8 @@ export class Login {
        error:(e:HttpErrorResponse)=>{
          this.busy.set(false);
          this.form.controls.password.reset();
-         this.error.set(e.status===401?'IDまたはパスワードが正しくありません。':
-           e.status===429?'試行回数が上限に達しました。1分後にお試しください。':'ログインできませんでした。接続を確認してください。');
+         this.error.set(e.status===401?t('IDまたはパスワードが正しくありません。'):
+           e.status===429?t('試行回数が上限に達しました。1分後にお試しください。'):t('ログインできませんでした。接続を確認してください。'));
        }
     });
  }

@@ -1,3 +1,4 @@
+import { t, language, changeLanguage } from './i18n';
 import { Accounts } from './accounts';
 import {Login} from './login';
 import { Navigator } from './navigator';
@@ -13,6 +14,11 @@ import { Session } from './session';
  styleUrl: './app.css',host:{'(window:keydown)':'shortcut($event)'}
 })
 export class App {
+ readonly t=t;
+ readonly language=language;
+ switchLanguage(select:HTMLSelectElement){
+    if(!changeLanguage(select))this.error.set(t('言語設定を保存できませんでした。'));
+ }
  readonly session = inject(Session);
  private readonly http = inject(HttpClient);
  private readonly router = inject(Router);
@@ -27,7 +33,7 @@ export class App {
  logout(){
     this.http.post('/api/logout',{}).subscribe({
       next:()=>{this.error.set('');this.session.profile.reload();void this.router.navigateByUrl('/');},
-      error:()=>this.error.set('ログアウトできませんでした。もう一度お試しください。')
+      error:()=>this.error.set(t('ログアウトできませんでした。もう一度お試しください。'))
     });
  }
 }

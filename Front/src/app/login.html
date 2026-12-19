@@ -1,8 +1,8 @@
 <div class="signin">
     <div class="intro">
       <small>STEEL OPERATIONS</small>
-      <h1>社内ポータル</h1>
-      <p>受発注・生産・人事の業務をひとつの場所で。</p>
+      <h1>{{ t('社内ポータル') }}</h1>
+      <p>{{ t('受発注・生産・人事の業務をひとつの場所で。') }}</p>
       <svg viewBox="0 0 460 180" aria-hidden="true">
         <defs><pattern id="lines" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0H12V12" fill="none" stroke="#ffffff" opacity=".13"/></pattern></defs>
         <path fill="url(#lines)" d="M0 0H460V180H0Z"/>
@@ -13,10 +13,10 @@
       </svg>
     </div>
     <form [formGroup]="form" (ngSubmit)="submit()">
-      <h2>ログイン</h2>
+      <h2>{{ t('ログイン') }}</h2>
       @if(error()){<p role="alert">{{error()}}</p>}
-      <mat-form-field appearance="outline"><mat-label>ログインID</mat-label><input matInput formControlName="login" autocomplete="username" maxlength="64"><mat-error>IDを入力してください。</mat-error></mat-form-field>
-      <mat-form-field appearance="outline"><mat-label>パスワード</mat-label><input matInput type="password" formControlName="password" autocomplete="current-password" maxlength="128"><mat-error>パスワードを入力してください。</mat-error></mat-form-field>
-      <button mat-flat-button [disabled]="busy()">{{busy()?'確認中…':'ログイン'}}</button>
+      <mat-form-field appearance="outline"><mat-label>{{ t('ログインID') }}</mat-label><input matInput formControlName="login" autocomplete="username" maxlength="64"><mat-error>{{ t('IDを入力してください。') }}</mat-error></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>{{ t('パスワード') }}</mat-label><input matInput type="password" formControlName="password" autocomplete="current-password" maxlength="128"><mat-error>{{ t('パスワードを入力してください。') }}</mat-error></mat-form-field>
+      <button mat-flat-button [disabled]="busy()">{{busy()?t('確認中…'):t('ログイン')}}</button>
     </form>
   </div>

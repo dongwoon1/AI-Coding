@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import { Component, inject, signal } from '@angular/core';
 import { DatePipe,DecimalPipe } from '@angular/common';
@@ -28,15 +29,16 @@ import {Movement,Source} from './movement';
  `]
 })
 export class OrdersPage {
+ readonly t=t;
  readonly movement=signal<Source|null>(null);
  move(order:string,line:Detail){
    this.movement.set({order,line:line.line,item:line.item,quantity:line.remaining,outbound:!this.purchase});
    this.message.set('');window.scrollTo({top:0,behavior:'smooth'});
  }
- posted(){this.movement.set(null);this.message.set('入出庫を反映しました。');this.details.reload();this.orders.reload();}
+ posted(){this.movement.set(null);this.message.set(t('入出庫を反映しました。'));this.details.reload();this.orders.reload();}
  readonly session=inject(Session);
  readonly purchase=inject(ActivatedRoute).snapshot.routeConfig?.path==='purchases';
- readonly label=this.purchase?'発注':'受注';
+ readonly label=this.purchase?t('発注'):t('受注');
  readonly kind=this.purchase?'purchase':'sale';
  private readonly fb=inject(FormBuilder).nonNullable;
  private readonly http=inject(HttpClient);
@@ -79,11 +81,11 @@ export class OrdersPage {
  beginCancel(code:string){this.cancelError.set('');this.cancelReason.reset();this.cancellation.set(code);}
  cancelOrder(code:string){
     if(this.cancelReason.invalid||this.busy()||this.cancellation()!==code)return;
-    if(!confirm(this.label+'番号 '+code+' を取り消しますか？この操作は元に戻せません。'))return;
+    if(!confirm(this.label+t('番号') + ' '+code+' ' + t('を取り消しますか？この操作は元に戻せません。')))return;
     this.busy.set(true);this.cancelError.set('');
     this.http.post('/api/orders/'+encodeURIComponent(code)+'/cancel',{reason:this.cancelReason.value}).subscribe({
-       next:()=>{this.busy.set(false);this.cancellation.set('');this.message.set(code+' を取り消しました。');this.orders.reload();},
-       error:()=>{this.busy.set(false);this.cancelError.set('取り消せません。製造指示・入出庫・取消済みの有無をご確認ください。');}
+       next:()=>{this.busy.set(false);this.cancellation.set('');this.message.set(code+' ' + t('を取り消しました。'));this.orders.reload();},
+       error:()=>{this.busy.set(false);this.cancelError.set(t('取り消せません。製造指示・入出庫・取消済みの有無をご確認ください。'));}
     });
  }
  addLine(){if(this.form.controls.lines.length<100)this.form.controls.lines.push(this.line());}
@@ -104,8 +106,8 @@ export class OrdersPage {
    this.busy.set(true);this.error.set('');
    const body={...this.form.getRawValue(),kind:this.kind};
    this.http.post('/api/orders',body).subscribe({
-     next:()=>{this.busy.set(false);this.open.set(false);this.message.set(body.code+' を登録しました。');this.filters.reset({q:body.code});this.apply();this.selected.set(body.code);},
-     error:e=>{this.busy.set(false);this.error.set(e.status===409?'同じ番号がすでに登録されています。':'登録できません。入力内容を確認してください。');}
+     next:()=>{this.busy.set(false);this.open.set(false);this.message.set(body.code+' ' + t('を登録しました。'));this.filters.reset({q:body.code});this.apply();this.selected.set(body.code);},
+     error:e=>{this.busy.set(false);this.error.set(e.status===409?t('同じ番号がすでに登録されています。'):t('登録できません。入力内容を確認してください。'));}
    });
  }
 }
