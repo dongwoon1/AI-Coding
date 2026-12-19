@@ -1,6 +1,6 @@
 <section class="heading">
  <div><span class="eyebrow">{{today}}</span><h1>{{ t('ホーム') }}</h1></div>
- <div class="actions">@if(session.profile.value()?.admin){<a mat-stroked-button routerLink="/reports">{{ t('月次レポート') }}</a>}<portal-punch/></div>
+ <div class="actions">@if(session.profile.value()?.admin){<a mat-stroked-button routerLink="/reports">{{ t('月次レポート') }}</a>}@if(!session.external){<portal-punch/>}</div>
 </section>
 @if(summary.error()){<p role="alert">{{ t('集計を取得できません。') }}<button mat-button (click)="summary.reload()">{{ t('再試行') }}</button></p>}
 @else if(summary.hasValue() && summary.value()[0];as stats){
@@ -33,12 +33,16 @@
 <section class="panel notices">
 <div class="heading">
  <h2>{{ t('お知らせ') }}</h2>
- @if(session.profile.value()?.admin){<button mat-stroked-button [disabled]="busy()" (click)="writing.set(!writing());confirmation.set('')">{{writing()?t('閉じる'):t('＋ 新規投稿')}}</button>}
+ @if(session.profile.value()?.admin){<button mat-stroked-button [disabled]="busy()" (click)="writing.set(!writing());files=[];error.set('');confirmation.set('')">{{writing()?t('閉じる'):t('＋ 新規投稿')}}</button>}
 </div>
 @if(writing()){
 <form [formGroup]="form" (ngSubmit)="publish()">
  <mat-form-field appearance="outline"><mat-label>{{ t('タイトル') }}</mat-label><input matInput formControlName="title" maxlength="100"></mat-form-field>
- <mat-form-field appearance="outline"><mat-label>{{ t('本文') }}</mat-label><textarea matInput formControlName="body" maxlength="4000" rows="4"></textarea></mat-form-field>
+ <mat-form-field appearance="outline"><mat-label>{{ t('本文') }}</mat-label><textarea matInput formControlName="body" maxlength="10000" rows="5"></textarea><mat-hint align="end">{{form.controls.body.value.length}} / 10000</mat-hint></mat-form-field>
+ <label class="uploads">{{t('添付ファイル')}} · {{t('最大5件・合計20MB')}}
+   <input type="file" multiple #upload [accept]="extensions" [disabled]="busy()" (change)="selectFiles(upload)">
+   <small>{{extensions}}</small>
+ </label>
  @if(error()){<p role="alert">{{error()}}</p>}
  <button mat-flat-button [disabled]="busy()||form.invalid">{{ t('全社員に掲載') }}</button>
 </form>}
@@ -47,7 +51,7 @@
 @else if(notices.hasValue()){
  @let messages=notices.value();
  @for(n of messages;track n.code){
- <details><summary><strong>{{n.title}}</strong><span class="muted">{{n.published|date:'yyyy/MM/dd':'+0900'}}　{{n.author}}</span></summary><p>{{n.body}}</p></details>
+ <details><summary><strong>{{n.title}}</strong><span class="muted">{{n.published|date:'yyyy/MM/dd':'+0900'}}　<author-contact [name]="n.author" [email]="n.email"/></span></summary><a class="preview" [routerLink]="['/announcements',n.code]"><span>{{n.body}}{{n.more?'…':''}}</span><strong>{{t('全文を読む')}} →</strong></a></details>
  }@empty{<p class="muted">{{ t('お知らせはありません。') }}</p>}
  @if(page()>1||(messages[0]?.total??0)>5){
  <div class="pager"><button mat-button [disabled]="page()===1" (click)="page.set(page()-1)">{{ t('前へ') }}</button>

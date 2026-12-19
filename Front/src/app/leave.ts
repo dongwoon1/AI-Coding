@@ -24,7 +24,7 @@ export class LeavePage {
  private readonly fb=inject(FormBuilder).nonNullable;
  private readonly http=inject(HttpClient);
  readonly page=signal(1);
- readonly review=signal(false);
+ readonly review=signal(this.session.external);
  readonly status=signal('all');
  readonly filters=this.fb.control('all');
  readonly rows=httpResource<LeaveRequest[]>(()=>'/api/leave?scope='+(this.review()?'review':'self')+'&status='+this.status()+'&page='+this.page());

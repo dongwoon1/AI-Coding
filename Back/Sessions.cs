@@ -8,6 +8,7 @@ using System.Threading.RateLimiting;
 
 internal static class Sessions
 {
+    private static readonly TimeSpan Lifetime=TimeSpan.FromHours(1);
     private const string Scheme = CookieAuthenticationDefaults.AuthenticationScheme;
     private static readonly PasswordHasher<string> Hasher = new();
     private static readonly string Dummy = Hasher.HashPassword("none", Guid.NewGuid().ToString());
@@ -19,12 +20,18 @@ internal static class Sessions
             options.Cookie.Name = demo ? "portal.demo.session" : "portal.session";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
-            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.ExpireTimeSpan = Lifetime;
             options.SlidingExpiration = false;
             options.Events.OnRedirectToLogin = c => Denied(c, 401);
             options.Events.OnRedirectToAccessDenied = c => Denied(c, 403);
             options.Events.OnValidatePrincipal = async context =>
             {
+                if (context.Properties.IssuedUtc is not { } issued || issued + Lifetime <= DateTimeOffset.UtcNow)
+                {
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync(Scheme);
+                    return;
+                }
                 var db = context.HttpContext.RequestServices.GetRequiredService<NpgsqlDataSource>();
                 var user = context.Principal!;
                 await using var cmd = db.CreateCommand("""
@@ -67,8 +74,12 @@ internal static class Sessions
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapPost("/api/login", Login).RequireRateLimiting("signin");
-        app.MapGet("/api/session", (ClaimsPrincipal user) =>
-            Results.Ok(user.Identity?.IsAuthenticated == true ? Profile(user) : null));
+        app.MapGet("/api/session", async (HttpContext context) =>
+        {
+            var auth=await context.AuthenticateAsync(Scheme);
+            return Results.Ok(auth.Succeeded && auth.Properties?.IssuedUtc is { } issued
+                ? Profile(auth.Principal!,issued) : null);
+        });
         app.MapPost("/api/logout", async (HttpContext context) =>
         {
             await context.SignOutAsync(Scheme);
@@ -76,8 +87,9 @@ internal static class Sessions
         });
     }
 
-    private static object Profile(ClaimsPrincipal user) => new
+    private static object Profile(ClaimsPrincipal user,DateTimeOffset issued) => new
     {
+        remainingMs = (int)Math.Clamp((issued+Lifetime-DateTimeOffset.UtcNow).TotalMilliseconds,0,Lifetime.TotalMilliseconds),
         login = user.Identity!.Name, employee = user.FindFirstValue("employee"),
         admin = user.IsInRole("admin"), pending = user.HasClaim("state","pending")
     };
@@ -111,8 +123,9 @@ internal static class Sessions
             new Claim("version", reader.GetGuid(3).ToString())
         }, Scheme);
         var user = new ClaimsPrincipal(claims);
-        await context.SignInAsync(Scheme, user);
-        return Results.Ok(Profile(user));
+        var issued=DateTimeOffset.UtcNow;
+        await context.SignInAsync(Scheme, user, new AuthenticationProperties { IssuedUtc=issued,ExpiresUtc=issued+Lifetime,AllowRefresh=false });
+        return Results.Ok(Profile(user,issued));
     }
 
     // Local-only provisioning. There is no public registration endpoint.

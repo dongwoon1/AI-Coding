@@ -3,7 +3,7 @@
  <div><span class="eyebrow">Leave requests</span><h1>{{ t('休暇申請') }}</h1></div>
  @if(!review()){<button mat-flat-button [disabled]="busy()||creating()" (click)="create()">{{ t('＋ 新規申請') }}</button>}
 </div>
-@if(session.profile.value()?.admin){
+@if(session.profile.value()?.admin && !session.external){
 <div class="actions">
 <button mat-stroked-button [disabled]="busy()" [attr.aria-pressed]="!review()" (click)="changeScope(false)">{{ t('自分の申請') }}</button>
 <button mat-stroked-button [disabled]="busy()" [attr.aria-pressed]="review()" (click)="changeScope(true)">{{ t('承認一覧') }}</button>

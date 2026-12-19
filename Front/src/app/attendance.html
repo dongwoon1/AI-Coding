@@ -1,34 +1,37 @@
 <a routerLink="/" class="back">{{ t('← ホーム') }}</a>
 <div class="heading"><div><span class="eyebrow">Attendance</span><h1>{{ t('勤怠管理') }}</h1></div><a mat-stroked-button routerLink="/leave">{{ t('休暇申請') }}</a></div>
-<section class="panel">
+@if(!session.external){<section class="panel">
 <h2>{{ t('自分の打刻 ·') }} {{session.profile.value()?.employee}}</h2>
 <portal-punch (recorded)="own()"/>
-</section>
+</section>}
 <form class="toolbar" [formGroup]="filters" (ngSubmit)="apply()">
 <div class="actions">
 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('勤務月') }}</mat-label>
 <input type="month" matInput formControlName="month" min="1900-01" max="9998-12"><mat-error>{{ t('年月を選択してください。') }}</mat-error></mat-form-field>
 @if(session.profile.value()?.admin){
 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('照会する社員') }}</mat-label>
-<select matNativeControl formControlName="employee"><option value="">{{ t('自分') }}</option>
+<select matNativeControl formControlName="employee"><option value="">{{session.external?t('すべて'):t('自分')}}</option>
 @for(p of people.hasValue()?people.value():[];track p.code){<option [value]="p.code">{{p.name}} ({{p.code}})</option>}
 </select></mat-form-field>
 }
 </div>
-<div class="actions"><button mat-flat-button>{{ t('表示') }}</button><button mat-button type="button" (click)="own()">{{ t('自分の今月') }}</button></div>
+<div class="actions"><button mat-flat-button>{{ t('表示') }}</button>@if(!session.external){<button mat-button type="button" (click)="own()">{{ t('自分の今月') }}</button>}</div>
 </form>
 @if(people.error()){<p role="alert">{{ t('社員を取得できません。') }}<button mat-button (click)="people.reload()">{{ t('再試行') }}</button></p>}
 @if(history.error()){<p role="alert">{{ t('履歴を取得できません。') }}<button mat-button (click)="history.reload()">{{ t('再試行') }}</button></p>}
 @else if(history.hasValue()){
-<div class="heading"><strong>{{query().month}} · {{query().employee||session.profile.value()?.employee}}</strong>
+<div class="heading"><strong>{{query().month}} · {{query().employee||(session.external?t('すべて'):session.profile.value()?.employee)}}</strong>
 <span>{{ t('退勤済み') }} {{summary().closed}} {{ t('件 · 合計') }} {{summary().total}}</span></div>
 <div class="scroll">
-<table><thead><tr><th>{{ t('出勤日時') }}</th><th>{{ t('退勤日時') }}</th><th>{{ t('経過時間') }}</th><th>{{ t('状態') }}</th></tr></thead>
+<table><thead><tr><th>{{t('社員')}}</th><th>{{ t('出勤日時') }}</th><th>{{ t('退勤日時') }}</th><th>{{ t('経過時間') }}</th><th>{{ t('状態') }}</th></tr></thead>
 <tbody>
-@for(row of history.value();track row.started){
-<tr><td>{{row.started|date:'yyyy/MM/dd HH:mm:ss':'+0900'}}</td><td>{{row.ended?(row.ended|date:'yyyy/MM/dd HH:mm:ss':'+0900'):'—'}}</td>
+@for(row of visible();track row.employee+row.started){
+<tr><td>{{row.name}} ({{row.employee}})</td><td>{{row.started|date:'yyyy/MM/dd HH:mm:ss':'+0900'}}</td><td>{{row.ended?(row.ended|date:'yyyy/MM/dd HH:mm:ss':'+0900'):'—'}}</td>
 <td>{{row.seconds!==null?duration(row.seconds):'—'}}</td><td><span class="tag" [class.idle]="!!row.ended">{{row.ended?t('退勤済み'):t('勤務中')}}</span></td></tr>
-}@empty{<tr><td colspan="4" class="empty">{{ t('この月の打刻記録はありません。') }}</td></tr>}
+}@empty{<tr><td colspan="5" class="empty">{{ t('この月の打刻記録はありません。') }}</td></tr>}
 </tbody></table></div>
+@if(history.value().length>size){
+<div class="pager"><button mat-button [disabled]="page()===1" (click)="page.set(page()-1)">{{t('前へ')}}</button>
+{{page()}} {{t('ページ')}}<button mat-button [disabled]="page()*size>=history.value().length" (click)="page.set(page()+1)">{{t('次へ')}}</button></div>}
 <p class="muted">{{ t('日本時間の出勤日を基準に集計します。経過時間には休憩を含み、勤務中の記録は合計に含みません。') }}</p>
 }@else{<p role="status">{{ t('読み込み中…') }}</p>}

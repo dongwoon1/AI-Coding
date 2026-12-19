@@ -1,3 +1,4 @@
+import {AuthorContact} from './author-contact';
 import { t, menuLabel, locale } from './i18n';
 import { Component,computed,inject,signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -13,11 +14,11 @@ import { Punch } from './punch';
 
 interface PortalModule {id:number;category:string;name:string;description:string}
 interface Summary {sales:number;purchases:number;jobs:number;late:number}
-interface Notice {code:string;title:string;author:string;body:string;published:string|null;total:number}
+interface Notice {more:boolean;code:string;title:string;author:string;email:string|null;body:string;published:string|null;total:number}
 
 @Component({
  selector:'portal-home',
- imports:[DatePipe,Punch,RouterLink,ReactiveFormsModule,MatButtonModule,MatFormFieldModule,MatInputModule],
+ imports:[AuthorContact,DatePipe,Punch,RouterLink,ReactiveFormsModule,MatButtonModule,MatFormFieldModule,MatInputModule],
  templateUrl:'./home.html',styleUrl:'./home.css'
 })
 export class Home {
@@ -56,14 +57,28 @@ export class Home {
  readonly confirmation=signal('');
  readonly form=inject(FormBuilder).nonNullable.group({
     title:['',[Validators.required,Validators.maxLength(100),Validators.pattern(/\S/)]],
-    body:['',[Validators.required,Validators.maxLength(4000),Validators.pattern(/\S/)]]
+    body:['',[Validators.required,Validators.maxLength(10000),Validators.pattern(/\S/)]]
  });
+ files:File[]=[];
+ readonly extensions='.txt,.pdf,.png,.jpg,.jpeg,.webp,.mp4,.webm';
+ selectFiles(input:HTMLInputElement){
+    this.files=Array.from(input.files??[]);
+    const invalid=this.files.length>5 || this.files.reduce((sum,file)=>sum+file.size,0)>20*1024*1024 ||
+      this.files.some(file=>!file.size || !this.extensions.split(',').some(ext=>file.name.toLowerCase().endsWith(ext)));
+
+    this.error.set(invalid?t('添付ファイル')+' · '+t('最大5件・合計20MB')+' · '+this.extensions:'');
+    if(invalid){input.value='';this.files=[];}
+ }
  publish(){
    if(this.busy()||this.form.invalid)return;
    if(!confirm(t('全社員にお知らせを掲載しますか？')))return;
    this.busy.set(true);this.error.set('');
-   this.http.post('/api/announcements',this.form.getRawValue()).subscribe({
-     next:()=>{this.busy.set(false);this.writing.set(false);this.form.reset();this.page.set(1);this.notices.reload();this.confirmation.set(t('お知らせを掲載しました。'));},
+   const data=new FormData();
+   data.set('title',this.form.controls.title.value);
+   data.set('body',this.form.controls.body.value);
+   for(const file of this.files)data.append('files',file);
+   this.http.post('/api/announcements',data).subscribe({
+     next:()=>{this.busy.set(false);this.writing.set(false);this.form.reset();this.files=[];this.page.set(1);this.notices.reload();this.confirmation.set(t('お知らせを掲載しました。'));},
      error:()=>{this.busy.set(false);this.error.set(t('掲載できませんでした。内容を確認してください。'));}
    });
  }

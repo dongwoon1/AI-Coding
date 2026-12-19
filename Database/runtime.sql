@@ -131,3 +131,14 @@ CREATE OR REPLACE VIEW pending_password_changes AS
    ORDER BY login,id DESC
  ) changes WHERE action IN ('created','temporary');
 GRANT SELECT ON pending_password_changes TO portal_app;
+
+-- Files are never written to the web root. Downloads require an active portal session.
+CREATE TABLE IF NOT EXISTS announcement_files (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ notice text NOT NULL REFERENCES announcements,
+ filename text NOT NULL CHECK(length(filename) BETWEEN 1 AND 160),
+ media_type text NOT NULL,
+ payload bytea NOT NULL CHECK(octet_length(payload) BETWEEN 1 AND 20971520)
+);
+CREATE INDEX IF NOT EXISTS notice_files_idx ON announcement_files(notice);
+GRANT SELECT,INSERT ON announcement_files TO portal_app;

@@ -68,7 +68,8 @@ internal static class DirectoryApi
         if (!Catalogs.TryGetValue(kind, out var catalog))
             return Task.FromResult(Results.NotFound());
         if (catalog.AdminOnly && !user.IsInRole("admin")) return Task.FromResult(Results.Forbid());
-        return PortalDb.Rows(db, $"SELECT code,name FROM {catalog.Table} ORDER BY code", ct);
+        var filter = kind == "employees" ? "WHERE department IS NOT NULL" : "";
+        return PortalDb.Rows(db, $"SELECT code,name FROM {catalog.Table} {filter} ORDER BY code", ct);
     }
 
     private static async Task<IResult> List(string kind, string? q, int? page, NpgsqlDataSource db,
@@ -98,6 +99,7 @@ internal static class DirectoryApi
     {
         if (!Catalogs.TryGetValue(kind, out var catalog)) return Results.NotFound();
         var code = input.Code?.Trim();
+        if (kind=="employees" && code=="SYSADMIN") return Results.BadRequest();
         var name = input.Name?.Trim();
         var extra = input.Extra?.Trim();
         if (!ValidProfile(kind,input.Profile) || !IsCode(code) || string.IsNullOrWhiteSpace(name) || name.Length > 100 || name.Any(char.IsControl) ||

@@ -1,10 +1,22 @@
-import { inject, Injectable } from '@angular/core';
+import { effect, inject, Injectable } from '@angular/core';
 import { httpResource, HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { tap } from 'rxjs';
 
-interface Profile { login:string; employee:string; admin:boolean; pending:boolean; }
+interface Profile { remainingMs?:number; login:string; employee:string; admin:boolean; pending:boolean; }
 @Injectable({providedIn:'root'})
 export class Session {
+  get external(){return this.profile.value()?.employee==='SYSADMIN';}
+  constructor(){
+    effect(cleanup=>{
+      const remaining=this.profile.hasValue()?this.profile.value()?.remainingMs:undefined;
+      if(remaining==null)return;
+      const deadline=Date.now()+remaining;
+      const check=()=>{if(Date.now()>=deadline)this.profile.reload();};
+      const timer=setTimeout(()=>this.profile.reload(),remaining+100);
+      document.addEventListener('visibilitychange',check);
+      cleanup(()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',check);});
+    });
+  }
   readonly profile = httpResource<Profile|null>(()=>'/api/session');
 }
 

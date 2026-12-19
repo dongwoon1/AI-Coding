@@ -26,6 +26,11 @@ if ($LASTEXITCODE -ne 0) {throw 'Test schema failed'}
 $env:ConnectionStrings__Portal="Host=127.0.0.1;Port=55432;Database=$target;Username=portal_app;Password=$appPassword"
 $env:ConnectionStrings__Provision="Host=127.0.0.1;Port=55432;Database=$target;Username=portal_owner;Passfile=$env:PGPASSFILE"
 $appPassword=$null
+Invoke-TestSql @"
+INSERT INTO directory_history(kind,code,name,extra,profile,editor)
+SELECT 'employees',code,name,department,jsonb_build_object('email','contact@example.invalid'),'E01'
+FROM employees WHERE code='E01' AND NOT EXISTS(SELECT FROM directory_history WHERE kind='employees' AND code='E01');
+"@
 $password=[guid]::NewGuid().ToString()
 function Set-TestUser($login,$employee,$role) {
     @($password,$password) | & Back/bin/Debug/net10.0/Portal.exe provision $login $employee $role
@@ -69,6 +74,7 @@ try {
     Test-Api POST login 400 @{}
     Test-Api POST login 401 @{login='demo01'; password='bad'}
     $user=Test-Api POST login 200 @{login='demo01'; password=$password}
+    if ($user.remainingMs -lt 3590000 -or $user.remainingMs -gt 3600000) {throw 'Unexpected session duration'}
     if (!$user.admin -or (Test-Api GET session 200).employee -ne 'E01') {throw 'Session failed'}
     $accounts=Test-Api GET accounts 200
     if ($accounts[0].PSObject.Properties.Name -contains 'password_hash') {throw 'Exposed hash'}
@@ -197,6 +203,7 @@ try {
     $metrics=Test-Api GET dashboard 200
     if ($metrics.sales -lt 1 -or $metrics.jobs -lt 1) {throw 'Missing metrics'}
     Test-Api POST announcements 400 @{title=' ';body=''}
+    Test-Api POST announcements 400 @{title='Too long';body=('x'*10001)}
     $published=Test-Api POST announcements 201 @{title=$uid;body='Team announcement'}
     $messages=Test-Api GET 'announcements?page=1' 200
     if ($messages[0].code -ne $published.code -or !$messages[0].published) {throw 'Announcement not first'}

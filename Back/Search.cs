@@ -20,7 +20,7 @@ internal static class Search
                  ORDER BY lower(code)=lower($1) DESC,code LIMIT 5)
                 UNION ALL
                 (SELECT 'employees',code,name FROM employees
-                 WHERE $2 AND strpos(lower(code||' '||name),lower($1))>0
+                 WHERE department IS NOT NULL AND $2 AND strpos(lower(code||' '||name),lower($1))>0
                  ORDER BY lower(code)=lower($1) DESC,code LIMIT 5)
                 UNION ALL
                 (SELECT CASE o.kind WHEN 'sale' THEN 'orders' ELSE 'purchases' END,o.code,

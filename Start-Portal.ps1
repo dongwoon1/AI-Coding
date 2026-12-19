@@ -15,6 +15,7 @@ $folder = if ($Demo) {'AI-Coding-Demo'} else {'AI-Coding'}
 $port = if ($Demo) {55433} else {55432}
 $base = if ($Demo) {'http://127.0.0.1:5185'} else {'http://127.0.0.1:5184'}
 $build = if ($Demo) {'Back/bin/Demo'} else {'Back/bin/Debug/net10.0'}
+if ($CheckOnly) { $build='Back/bin/StartupCheck' }
 if ($Demo) { Write-Host 'DEMO ONLY - fictional records. Use a separate password and do not enter personal information.' }
 & "$PSScriptRoot\Database\setup.ps1" -Demo:$Demo
 if (!$?) {throw 'Database setup failed'}
@@ -24,8 +25,8 @@ if ($LASTEXITCODE -ne 0) {throw 'Cannot check administrator configuration'}
 dotnet build Back --nologo -o $build
 if ($LASTEXITCODE -ne 0) {throw 'Backend build failed'}
 if ($admin -eq '0' -and !$CheckOnly) {
-    Write-Host 'First run: set a local administrator password for demo01 (E01).'
-    & "$build/Portal.exe" provision demo01 E01 admin
+    Write-Host 'First run: set a local administrator password for admin01 (System Administrator).'
+    & "$build/Portal.exe" provision admin01 SYSADMIN admin
     if ($LASTEXITCODE -ne 0) {throw 'Account setup failed'}
 }
 $env:PGPASSFILE=$null

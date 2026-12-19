@@ -416,6 +416,10 @@ export const en: Record<Message, string> = {
   "社員の所属と連絡先を管理": "Manage employee departments and contacts",
   "出退勤と勤務時間を確認": "Review time entries and hours worked",
   "利用者と権限を管理": "Manage users and permissions",
+  "添付ファイル": "Attachments",
+  "最大5件・合計20MB": "Up to 5 files · 20 MB total",
+  "ダウンロード": "Download",
+  "全文を読む": "Read full announcement",
   "言語": "Language",
   "言語を変更すると未保存の入力内容は失われます。変更しますか？": "Switching languages will discard unsaved changes. Continue?",
   "言語設定を保存できませんでした。": "Could not save language preference."

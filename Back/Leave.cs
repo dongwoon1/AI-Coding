@@ -37,6 +37,7 @@ internal static class Leave
             start.Year<1900 || end.Year>9998 || input.Note?.Length>500 || input.Note?.Contains('\0')==true)
             return Results.BadRequest();
         var employee=user.FindFirstValue("employee")!;
+        if (employee=="SYSADMIN") return Results.Forbid();
         await using var conn=await db.OpenConnectionAsync(ct);
         await using var tx=await conn.BeginTransactionAsync(ct);
         await using var gate=new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtext($1),-2)",conn,tx);

@@ -19,6 +19,7 @@ internal static class Attendance
 
     private static async Task<IResult> Punch(bool start, ClaimsPrincipal user, NpgsqlDataSource db, CancellationToken ct)
     {
+        if (user.FindFirstValue("employee")=="SYSADMIN") return Results.Forbid();
         // Wall clock and employee identity always originate on the server.
         var sql = start ? """
             INSERT INTO attendance(employee,started_at) VALUES($1,clock_timestamp())
@@ -39,16 +40,16 @@ internal static class Attendance
         if (!DateOnly.TryParseExact(month+"-01","yyyy-MM-dd",CultureInfo.InvariantCulture,
             DateTimeStyles.None,out var first) || first.Year is < 1900 or > 9998) return Results.BadRequest();
         var own = user.FindFirstValue("employee")!;
-        if (string.IsNullOrWhiteSpace(employee)) employee=own;
+        if (string.IsNullOrWhiteSpace(employee)) employee=own=="SYSADMIN" && user.IsInRole("admin") ? "":own;
         if (employee!=own && !user.IsInRole("admin")) return Results.Forbid();
-        if (!DirectoryApi.IsCode(employee)) return Results.BadRequest();
+        if (employee.Length!=0 && !DirectoryApi.IsCode(employee)) return Results.BadRequest();
         return await PortalDb.Rows(db, """
-            SELECT employee,started_at AS started,ended_at AS ended,
+            SELECT employee,e.name,started_at AS started,ended_at AS ended,
               floor(extract(epoch FROM (ended_at-started_at)))::bigint AS seconds
-            FROM attendance
-            WHERE employee=$1 AND started_at>=($2::date::timestamp AT TIME ZONE 'Asia/Tokyo')
+            FROM attendance JOIN employees e ON employee=e.code
+            WHERE ($1='' OR employee=$1) AND started_at>=($2::date::timestamp AT TIME ZONE 'Asia/Tokyo')
              AND started_at<(($2::date+interval '1 month') AT TIME ZONE 'Asia/Tokyo')
-            ORDER BY started_at DESC
+            ORDER BY started_at DESC,employee
             """,ct,employee,first);
     }
 }

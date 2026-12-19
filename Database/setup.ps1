@@ -67,6 +67,4 @@ try {
     Invoke-PgTool psql ($conn + @('-d','company_portal','-1','-f',"$PSScriptRoot\role.sql",'-f',"$PSScriptRoot\runtime.sql"))
 } finally { $env:PORTAL_DB_KEY = $null }
 
-if ($Demo) {
-    Invoke-PgTool psql ($conn + @('-d','company_portal','-1','-f',"$PSScriptRoot\demo.sql"))
-}
+Invoke-PgTool psql ($conn + @('-d','company_portal','-1','-f',"$PSScriptRoot\workforce.sql"))
