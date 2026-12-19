@@ -3,7 +3,7 @@
  <div><span class="eyebrow">{{purchase?'Purchasing':'Sales'}}</span><h1>{{purchase?t('調達・発注管理'):t('受注管理')}}</h1></div>
  <div class="actions">
  <a mat-stroked-button [routerLink]="purchase?'/orders':'/purchases'">{{purchase?t('受注'):t('発注')}}{{ t('一覧') }}</a>
- @if(session.profile.value()?.admin){<button mat-flat-button (click)="create()" [disabled]="open()||!!movement()">＋ {{label}}{{ t('登録') }}</button>}
+ @if(session.profile.value()?.admin){<button mat-flat-button (click)="create()" [disabled]="open()||!!movement()">＋ {{language==='en'||language==='zh' ? t('登録')+(language==='en'?' ':'')+label : label+t('登録')}}</button>}
  </div>
 </div>
 @if(movement();as source){<portal-movement [source]="source" (closed)="movement.set(null)" (posted)="posted()"/>}
@@ -78,7 +78,7 @@
 <div class="actions" style="margin-top:12px">
 <button mat-stroked-button (click)="print()">{{ t('明細を印刷') }}</button>
 @if(session.profile.value()?.admin && !row.cancelled && !row.done){
-<button mat-button (click)="beginCancel(row.code)" [disabled]="open()||!!movement()||busy()">{{label}}{{ t('を取り消す') }}</button>
+<button mat-button (click)="beginCancel(row.code)" [disabled]="open()||!!movement()||busy()">{{language==='zh' ? t('を取り消す')+label : label+t('を取り消す')}}</button>
 }
 </div>
 @if(cancellation()===row.code){

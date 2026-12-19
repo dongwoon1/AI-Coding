@@ -1,3 +1,4 @@
+import {t} from './i18n';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -26,6 +27,6 @@ it('validates codes and preserves unsaved edits after a conflict',async()=>{
  request.flush(null,{status:409,statusText:'Conflict'});
  expect(component.open()).toBe(true);
  expect(component.form.controls.name.value).toBe('Updated');
- expect(component.error()).toContain('重複');
+ expect(component.error()).toContain(t('コードや名称が重複しているか、他のユーザーが更新しました。最新の一覧を確認してください。'));
  http.verify();
 });

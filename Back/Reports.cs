@@ -60,7 +60,17 @@ internal static class Reports
         cmd.Parameters.AddWithValue(end);
         await using var reader=await cmd.ExecuteReaderAsync(ct);
         var output=new StringBuilder("\uFEFF");
-        if (lang=="ko")
+        if (lang=="en")
+        {
+            output.Append(section=="daily"?"Date,Sales orders,Purchase orders":"Partner code,Partner name,Count");
+            output.Append(",Sales (JPY),Purchases (JPY),Unshipped (JPY),Unreceived (JPY)\r\n");
+        }
+        else if (lang=="zh")
+        {
+            output.Append(section=="daily"?"日期,销售单数,采购单数":"往来单位编码,往来单位名称,笔数");
+            output.Append(",销售额（日元）,采购额（日元）,未发货金额（日元）,未收货金额（日元）\r\n");
+        }
+        else if (lang=="ko")
         {
             output.Append(section=="daily"?"날짜,수주 건수,발주 건수":"거래처 코드,거래처명,건수");
             output.Append(",수주액,발주액,미출하액,미입고액\r\n");

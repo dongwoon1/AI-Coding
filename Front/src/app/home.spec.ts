@@ -1,3 +1,4 @@
+import {t} from './i18n';
 import {provideRouter} from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -23,7 +24,7 @@ it('filters modules and restores all entries for whitespace', async () => {
   request.flush([{id:3,name:'製造管理',category:'生産',description:'工程'}]);
   await fixture.whenStable();
   const app = fixture.componentInstance;
-  for (const term of ['', ' 製造 ', '生産', '工程', '  ']) {
+  for (const term of ['', ' '+t('製造管理')+' ', t('生産'), '工程', '  ']) {
     app.search.setValue(term);
     expect(app.results()).toHaveLength(1);
   }
@@ -36,5 +37,5 @@ it('offers retry on server failure', async () => {
   request.flush(null, {status: 500, statusText: 'Error'});
   await fixture.whenStable();
   fixture.detectChanges();
-  expect(fixture.nativeElement.textContent).toContain('再試行');
+  expect(fixture.nativeElement.textContent).toContain(t('再試行'));
 });

@@ -1,3 +1,4 @@
+import {t} from './i18n';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -20,6 +21,6 @@ it('requires credentials and handles a login failure', async ()=>{
  const request=http.expectOne('/api/login');
  expect(request.request.headers.get('X-Portal-Request')).toBe('1');
  request.flush(null,{status:401,statusText:'Unauthorized'});
- expect(app.error()).toContain('正しくありません');
+ expect(app.error()).toContain(t('IDまたはパスワードが正しくありません。'));
  http.verify();
 });

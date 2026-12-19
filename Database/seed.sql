@@ -20,4 +20,8 @@ INSERT INTO inventory VALUES ('W01','I01',500),('W01','I02',800) ON CONFLICT DO 
 INSERT INTO orders VALUES ('S01','sale','P01','2026-12-01','E01'),('B01','purchase','P02','2026-12-02','E01') ON CONFLICT (code) DO NOTHING;
 INSERT INTO order_lines VALUES ('S01',1,'I01',1000,120),('B01',1,'I02',2000,45) ON CONFLICT DO NOTHING;
 INSERT INTO production_jobs VALUES ('J01','S01',1,'I01',500,'2026-12-15') ON CONFLICT (code) DO NOTHING;
-INSERT INTO announcements VALUES ('N01','ポータル開設','社内ポータルを開設しました。','E01') ON CONFLICT (code) DO NOTHING;
+INSERT INTO announcements (code,title,body,author)
+VALUES ('N01','Welcome to Company Portal','The company portal is now live. Use the menu to access your work tools and check this page for company updates.','E01')
+ON CONFLICT (code) DO UPDATE SET title=EXCLUDED.title, body=EXCLUDED.body
+WHERE announcements.author='E01' AND announcements.title='ポータル開設'
+  AND announcements.body='社内ポータルを開設しました。';

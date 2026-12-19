@@ -16,6 +16,7 @@ function button(page:Page,name:string){return page.getByRole('button',{name,exac
 const code='X'+randomUUID().slice(0,8);
 
 test('dashboard, working routes, responsive layout and logout',async({page},info)=>{
+ test.setTimeout(90000);
  const errors:string[]=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160));});
@@ -23,6 +24,10 @@ test('dashboard, working routes, responsive layout and logout',async({page},info
  await expect(button(page,'ログイン')).toBeVisible();
  await page.screenshot({path:info.outputPath('login.png')});
  const picker=page.locator('header select.language');
+ for(const [lang,label] of [['en','Sign in'],['zh','登录']]){
+   await picker.selectOption(lang);
+   await expect(button(page,label)).toBeVisible();
+ }
  await picker.selectOption('ko');
  await expect(page.locator('html')).toHaveAttribute('lang','ko');
  await expect(button(page,'로그인')).toBeVisible();
@@ -46,6 +51,15 @@ test('dashboard, working routes, responsive layout and logout',async({page},info
    await page.goto('/'+route);
    await expect(page.locator('main h1')).toHaveText(title);
    await expect(picker).toHaveValue('ko');
+ }
+ for(const [lang,title,header] of [['en','Monthly transaction report','Date,Sales orders'],['zh','月度交易报表','日期,销售单数']]){
+   await picker.selectOption(lang);
+   await expect(page.locator('main h1')).toHaveText(title);
+   const link=page.locator('a[download]').first();
+   const href=await link.getAttribute('href');
+   expect(href).toContain('lang='+lang);
+   const csv=await page.request.get(href!);
+   expect(await csv.text()).toContain(header);
  }
  await page.goto('/');
  await picker.selectOption('ja');

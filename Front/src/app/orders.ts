@@ -1,3 +1,4 @@
+import {language} from './i18n';
 import { t } from './i18n';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import { Component, inject, signal } from '@angular/core';
@@ -30,6 +31,7 @@ import {Movement,Source} from './movement';
 })
 export class OrdersPage {
  readonly t=t;
+ readonly language=language;
  readonly movement=signal<Source|null>(null);
  move(order:string,line:Detail){
    this.movement.set({order,line:line.line,item:line.item,quantity:line.remaining,outbound:!this.purchase});
