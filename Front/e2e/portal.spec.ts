@@ -57,14 +57,16 @@ test('dashboard, working routes, responsive layout and logout',async({page},info
  await expect(page.locator('article p')).toHaveText(body);
  await page.goBack();
  await posted.locator('.author').click();
- await expect(page.getByRole('dialog').locator('a')).toHaveAttribute('href','mailto:contact@example.invalid');
+ await expect(page.getByRole('dialog').locator('a.desktop')).toHaveAttribute('href','mailto:contact@example.invalid');
+ await expect(page.getByRole('dialog').locator('a[target="_blank"]')).toHaveAttribute('href','https://outlook.live.com/mail/0/deeplink/compose?to=contact%40example.invalid');
  await page.keyboard.press('Escape');
  await posted.locator('summary > strong').click();
  await expect(posted.locator('.preview span')).toHaveCSS('-webkit-line-clamp','2');
  await posted.locator('a.preview').click();
  await expect(page.locator('article p')).toHaveText(body);
  await page.locator('article .author').click();
- await expect(page.getByRole('dialog').locator('a')).toHaveAttribute('href','mailto:contact@example.invalid');
+ await expect(page.getByRole('dialog').locator('a.desktop')).toHaveAttribute('href','mailto:contact@example.invalid');
+ await expect(page.getByRole('dialog').locator('a[target="_blank"]')).toHaveAttribute('href','https://outlook.live.com/mail/0/deeplink/compose?to=contact%40example.invalid');
  await page.keyboard.press('Escape');
  const download=await page.locator('article a[download]').getAttribute('href');
  expect(await (await page.request.get(download!)).text()).toBe('sample file');
