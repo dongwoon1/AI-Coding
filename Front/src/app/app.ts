@@ -16,6 +16,10 @@ import { Session } from './session';
 export class App {
  readonly t=t;
  readonly language=language;
+ // Display hint for the local demo launcher only. The server isolates the data.
+ readonly demoNotice=location.hostname==='127.0.0.1' && location.port==='5185'
+   ? {ko:'데모 환경입니다. 실제 개인정보를 입력하지 마세요.',ja:'デモ環境です。実際の個人情報は入力しないでください。',en:'Demo workspace. Use fictional data only.',zh:'演示环境。请勿输入真实个人信息。'}[language]
+   : '';
  switchLanguage(select:HTMLSelectElement){
     if(!changeLanguage(select))this.error.set(t('言語設定を保存できませんでした。'));
  }

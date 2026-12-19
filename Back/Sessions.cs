@@ -12,11 +12,11 @@ internal static class Sessions
     private static readonly PasswordHasher<string> Hasher = new();
     private static readonly string Dummy = Hasher.HashPassword("none", Guid.NewGuid().ToString());
 
-    public static void Configure(IServiceCollection services)
+    public static void Configure(IServiceCollection services, bool demo)
     {
         services.AddAuthentication(Scheme).AddCookie(options =>
         {
-            options.Cookie.Name = "portal.session";
+            options.Cookie.Name = demo ? "portal.demo.session" : "portal.session";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);

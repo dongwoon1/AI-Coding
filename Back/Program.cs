@@ -1,4 +1,5 @@
 using Npgsql;
+using Microsoft.AspNetCore.DataProtection;
 
 var provision = args.FirstOrDefault() == "provision";
 var builder = WebApplication.CreateBuilder(provision ? [] : args);
@@ -7,15 +8,24 @@ if (provision)
     await Sessions.Provision(args, builder.Configuration);
     return;
 }
-Sessions.Configure(builder.Services);
+// Keep record IDs, search terms and query strings out of request logs.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.Logging.AddFilter("Microsoft.AspNetCore.Routing", LogLevel.Warning);
+builder.Logging.AddFilter("Npgsql", LogLevel.Warning);
+var demo = builder.Configuration.GetValue<bool>("PortalDemo");
+if (demo)
+    builder.Services.AddDataProtection().SetApplicationName("CompanyPortal.Demo");
+Sessions.Configure(builder.Services, demo);
 builder.Services.AddSingleton(_ => PortalDb.Connect(builder.Configuration));
 var app = builder.Build();
 
 app.Use(async (context, next) =>
 {
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
     context.Response.Headers.XContentTypeOptions = "nosniff";
     context.Response.Headers.XFrameOptions = "DENY";
-    context.Response.Headers.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'";
+    context.Response.Headers.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
     context.Response.Headers.CacheControl = "no-store";
     if (context.Request.Method != "GET" && context.Request.Headers["X-Portal-Request"] != "1")
     {
@@ -38,6 +48,11 @@ app.Use(async (context, next) =>
     {
         app.Logger.LogError("Database request failed: {State}", ex.SqlState);
         await Results.Problem(statusCode: 503, title: "データベースに接続できません。").ExecuteAsync(context);
+    }
+    catch (Exception) when (!context.Response.HasStarted && !context.RequestAborted.IsCancellationRequested)
+    {
+        app.Logger.LogError("Request failed. Trace ID: {TraceId}", context.TraceIdentifier);
+        await Results.Problem(statusCode: 500, title: "Request failed.").ExecuteAsync(context);
     }
 });
 

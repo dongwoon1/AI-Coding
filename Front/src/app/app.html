@@ -13,6 +13,7 @@
     <button type="button" (click)="logout()">{{ t('ログアウト') }}</button></div>
   }
 </header>
+@if(demoNotice){<aside class="demo-notice"><strong>DEMO</strong> {{demoNotice}}</aside>}
 @if(error()){<p class="alert" role="alert">{{error()}}</p>}
 @if(session.profile.error()){
   <div class="loading" role="alert">{{ t('接続できませんでした。') }}<button type="button" (click)="session.profile.reload()">{{ t('再試行') }}</button></div>

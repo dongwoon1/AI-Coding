@@ -4,14 +4,17 @@ internal static class PortalDb
 {
     public static NpgsqlDataSource Connect(IConfiguration config, bool provision = false)
     {
-        var connection = config.GetConnectionString(provision ? "Provision" : "Portal");
+        var demo = config.GetValue<bool>("PortalDemo");
+        var connection = demo ? null : config.GetConnectionString(provision ? "Provision" : "Portal");
         if (connection is null)
         {
             var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "AI-Coding", provision ? "pgpass.conf" : "runtime.conf");
+                demo ? "AI-Coding-Demo" : "AI-Coding", provision ? "pgpass.conf" : "runtime.conf");
             if (!File.Exists(path))
                 throw new InvalidOperationException("Run Setup-Database.cmd or configure ConnectionStrings__Portal.");
             var fields = File.ReadAllText(path).Trim().Split(':', 5);
+            if (demo && (fields[0] != "127.0.0.1" || fields[1] != "55433"))
+                throw new InvalidOperationException("Demo database configuration mismatch.");
             connection = new NpgsqlConnectionStringBuilder
             {
                 Host = fields[0], Port = int.Parse(fields[1]), Database = provision ? File.ReadAllText(Path.Combine(Path.GetDirectoryName(path)!, "runtime.conf")).Split(':')[2] : fields[2],

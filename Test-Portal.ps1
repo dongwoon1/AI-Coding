@@ -1,4 +1,5 @@
 param([switch]$Browser)
+$env:PortalDemo='false'
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $root = Join-Path $env:LOCALAPPDATA 'AI-Coding'
@@ -61,6 +62,9 @@ try {
         if ($response.StatusCode -lt 400 -and $response.Content) {return ($response.Content | ConvertFrom-Json)}
     }
     $headersCheck=Invoke-WebRequest "$base/api/logout" -Method Post -SkipHttpErrorCheck
+    if ("$($headersCheck.Headers['Referrer-Policy'])" -ne 'no-referrer' -or
+        "$($headersCheck.Headers['Permissions-Policy'])" -notmatch 'camera=\(\)' -or
+        "$($headersCheck.Headers['Cache-Control'])" -notmatch 'no-store') {throw 'Missing privacy headers'}
     if ($headersCheck.StatusCode -ne 403) {throw 'Missing request header accepted'}
     Test-Api POST login 400 @{}
     Test-Api POST login 401 @{login='demo01'; password='bad'}
