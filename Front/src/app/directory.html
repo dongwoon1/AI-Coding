@@ -1,4 +1,4 @@
-<a class="back" routerLink="/">{{ t('← ホーム') }}</a>
+<a mat-button class="back" routerLink="/">{{ t('← ホーム') }}</a>
 <div class="heading"><div><span class="eyebrow">Directory</span><h1>{{title[kind]}}</h1></div>
 <div class="actions">
 @if(kind==='employees'){<a mat-stroked-button routerLink="/departments">{{ t('部署管理') }}</a>}
@@ -27,7 +27,13 @@
 @for(key of keys;track key){
  <mat-form-field appearance="outline">
   <mat-label>{{labels[key]}}</mat-label>
-  @if(key==='type'){
+  @if(key==='position'){
+    <mat-select [formControlName]="key" required panelClass="portal-status">
+      @for(position of positions.hasValue()?positions.value():[];track position){
+        <mat-option [value]="position">{{position}}</mat-option>
+      }
+    </mat-select>
+  }@else if(key==='type'){
     <select matNativeControl [formControlName]="key"><option value="">{{ t('未設定') }}</option><option value="customer">{{ t('販売先') }}</option><option value="supplier">{{ t('仕入先') }}</option><option value="both">{{ t('販売先・仕入先') }}</option></select>
   }@else{
     <input matInput [type]="key==='email'?'email':'text'" [formControlName]="key" [maxlength]="key==='phone'?24:160">
@@ -37,6 +43,7 @@
 }
 </div>
 @if(kind==='items' && editing()){<p class="muted">{{ t('取引履歴と在庫を保護するため、登録後に単位は変更できません。') }}</p>}
+@if(positions.error()){<p role="alert">{{t('候補を読み込めません。')}} <button type="button" mat-button (click)="positions.reload()">{{t('再試行')}}</button></p>}
 @if(departments.error()){<p role="alert">{{ t('部署を取得できません。') }}<button type="button" mat-button (click)="departments.reload()">{{ t('再試行') }}</button></p>}
 @if(error()){<p role="alert">{{error()}}</p>}
 <div class="actions"><button mat-flat-button [disabled]="busy()">{{ t('保存') }}</button>
@@ -49,7 +56,7 @@
 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('コード・名称・詳細を検索') }}</mat-label><input type="search" maxlength="100" matInput [formControl]="search"></mat-form-field>
 <button mat-button (click)="entries.reload()">{{ t('一覧を更新') }}</button>
 </div>
-<list-controls [state]="listState"/>
+<list-controls [state]="listState" [total]="entries.hasValue()?(entries.value()[0]?.total??0):0"/>
 @if(entries.error()){<p role="alert">{{ t('一覧を取得できません。権限と接続を確認してください。') }}</p>}
 @else if(entries.hasValue()){
 @let rows=entries.value();
@@ -83,8 +90,5 @@
 </td></tr>}
 }@empty{<tr><td [attr.colspan]="extra?5:4" class="empty">{{ t('該当するデータはありません。') }}</td></tr>}
 </tbody></table></div>
-<div class="pager"><span>{{ t('全') }} {{rows[0]?.total??0}} {{ t('件') }}</span>
-<div class="actions"><button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">{{ t('前へ') }}</button>
-{{page()}} {{ t('ページ') }}<button mat-stroked-button [disabled]="!listState.size()||page()*listState.size()>=(rows[0]?.total??0)" (click)="page.set(page()+1)">{{ t('次へ') }}</button></div>
-</div>
+<list-controls [bottom]="true" [state]="listState" [total]="entries.hasValue()?(entries.value()[0]?.total??0):0"/>
 }@else{<p role="status">{{ t('読み込み中…') }}</p>}

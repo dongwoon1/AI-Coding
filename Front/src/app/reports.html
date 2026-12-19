@@ -1,12 +1,12 @@
-<a class="back" routerLink="/">{{ t('← ホーム') }}</a>
+<a mat-button class="back" routerLink="/">{{ t('← ホーム') }}</a>
 <div class="heading"><div><span class="eyebrow">Monthly report</span><h1>{{ t('月次取引レポート') }}</h1></div>
 <form class="actions" (submit)="$event.preventDefault();apply()">
 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('対象月') }}</mat-label>
-<input matInput type="month" [formControl]="period" min="1900-01" max="9998-12"></mat-form-field>
+<input #calendarField1 matInput type="month" [formControl]="period" min="1900-01" max="9998-12"><calendar-button matSuffix [field]="calendarField1" [month]="true"/></mat-form-field>
 <button mat-flat-button [disabled]="period.invalid">{{ t('表示') }}</button></form></div>
 @if(daily.error()){<p role="alert">{{ t('レポートを取得できません。管理者権限と接続をご確認ください。') }}</p>}
 @else if(daily.hasValue()){
- <h2>{{month()}} {{ t('· 取引集計（円）') }}</h2>
+ <h2>{{month()}} {{ t('· 取引集計（USD）') }}</h2>
  <div class="summary">
  @for(t of totals();track t.label){<div class="panel"><span class="muted">{{t.label}}</span><strong>{{t.value}}</strong></div>}
  </div>
@@ -15,7 +15,7 @@
  <div class="toolbar"><h2>{{ t('日別推移') }}</h2><div class="actions"><span class="sold">{{ t('● 受注額') }}</span><span class="bought">{{ t('● 発注額') }}</span></div></div>
  <div class="chart" aria-label="{{ t('日別の受注額・発注額。数値は日別明細を参照してください。') }}">
  @for(d of rows();track d.day){
- <div class="day" [title]="d.day+' ' + t('受注額') + ' '+money(d.sold)+t('円 ／ 発注額') + ' '+money(d.bought)+t('円')">
+ <div class="day" [title]="d.day+' ' + t('受注額') + ' '+money(d.sold)+' / '+t('発注額') + ' '+money(d.bought)">
  <div class="bars"><i [style.height.%]="+d.sold/max()*100"></i><i [style.height.%]="+d.bought/max()*100"></i></div>
  <small>{{d.day.slice(-2)}}</small>
  </div>}
@@ -48,5 +48,6 @@
  <tr><td>{{p.code}}</td><td>{{p.name}}</td><td class="numeric">{{p.orders}}</td><td class="numeric">{{money(p.sold)}}</td><td class="numeric">{{money(p.bought)}}</td><td class="numeric">{{money(p.unshipped)}}</td><td class="numeric">{{money(p.inbound)}}</td></tr>
  }@empty{<tr><td colspan="7" class="empty">{{ t('この月の取引はありません。') }}</td></tr>}
  }
- </tbody></table></div>}
+ </tbody></table></div>
+<list-controls [bottom]="true" [state]="listState" [total]="tab()==='daily'?rows().length:(partners.hasValue()?partners.value().length:0)"/>}
 }@else{<p role="status">{{ t('集計中…') }}</p>}

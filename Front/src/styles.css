@@ -29,7 +29,7 @@ tbody tr:hover{background:#f6fbfb}
 [role=alert]{background:#fff0ee;color:#9d2d26}
 .success{background:#daf5ea;color:#135946}
 .empty{text-align:center;padding:44px 8px;color:#496178}
-a.back{display:inline-block;text-decoration:none;font-weight:600;font-size:14px}
+a.back{display:inline-block;text-decoration:none;font-weight:600;font-size:18px}
 @media(max-width:560px){.toolbar mat-form-field{width:100%}.panel{padding:14px}.heading h1{margin-bottom:8px}th,td{padding:12px}}
 @media print{body{background:white}app-root>header .account{display:none!important}app-root>header{color:#142e49!important;background:white!important}app-root>main{margin:8px auto!important;width:100%!important}}
 html:lang(ko) body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all}
@@ -53,3 +53,20 @@ body .mat-mdc-form-field{
  --mat-form-field-container-height:52px;
  --mat-form-field-container-vertical-padding:14px;
 }
+
+main .back{--mat-button-text-label-text-size:18px;display:inline-flex;align-items:center;font-size:18px;line-height:1.5;padding-block:5px}
+main .toolbar{align-items:center}
+main .toolbar mat-form-field{min-width:0}
+main .heading{row-gap:12px}
+main .heading h1{line-height:1.35}
+main .mat-mdc-form-field{max-width:100%}
+main .mat-mdc-form-field .mat-mdc-select-trigger{min-height:24px}
+main input[formcontrolname=code]:disabled{color:#455e73;-webkit-text-fill-color:#455e73}
+@media(max-width:620px){html{scroll-padding-top:160px}}
+@media print{header portal-navigator{display:none!important}}
+
+main input:is([type=date],[type=month])::-webkit-calendar-picker-indicator{display:none}
+.mat-datepicker-content .mat-calendar table{width:100%;border-collapse:separate}
+.mat-datepicker-content .mat-calendar th,.mat-datepicker-content .mat-calendar td{border:0;background:transparent}
+.mat-datepicker-content .mat-calendar tbody tr:hover{background:transparent}
+.mat-datepicker-content .mat-calendar td.mat-calendar-body-cell-container{padding-inline:0}

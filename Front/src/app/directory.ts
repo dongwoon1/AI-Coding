@@ -1,3 +1,4 @@
+import {MatSelectModule} from '@angular/material/select';
 import {ListState,ListControls,RemoveRecord} from './list-controls';
 import { t } from './i18n';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
@@ -18,7 +19,7 @@ interface Snapshot {revision:number;name:string;extra:string|null;editor:string;
 interface Entry extends Choice { profile?:Record<string,string>|null; extra:string|null;label:string|null;version:string;total:number }
 
 @Component({
- imports:[ListControls,RemoveRecord,DatePipe,ReactiveFormsModule,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
+ imports:[MatSelectModule,ListControls,RemoveRecord,DatePipe,ReactiveFormsModule,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
  templateUrl:'./directory.html'
 })
 export class Directory {
@@ -41,6 +42,7 @@ export class Directory {
    this.sort.set(field);this.page.set(1);this.expanded.set('');
  }
  readonly entries=httpResource<Entry[]>(()=>'/api/directory/'+this.kind+'?q='+encodeURIComponent(this.term())+'&page='+this.page()+this.listState.params()+(this.kind==='employees'?'&sort='+this.sort()+'&desc='+this.descending():''));
+ readonly positions=httpResource<string[]>(()=>this.kind==='employees'?'/api/employee-positions':undefined);
  readonly departments=httpResource<Choice[]>(()=>this.kind==='employees'?'/api/choices/departments':undefined);
  readonly labels:Record<string,string>={contact:t('担当者'),phone:t('電話番号'),email:t('メールアドレス'),address:t('住所'),type:t('取引区分'),position:t('役職'),location:t('所在地'),grade:t('鋼種・材質'),specification:t('規格・寸法'),threshold:t('補充基準数量')};
  readonly keys=({
@@ -57,6 +59,7 @@ export class Directory {
    });
    for(const key of this.keys){
      const validators=[Validators.maxLength(160)];
+     if(key==='position')validators.push(Validators.required);
      if(key==='email')validators.push(Validators.email);
      if(key==='phone')validators.push(Validators.pattern(/^[0-9+() -]{5,24}$/));
      if(key==='threshold')validators.push(Validators.pattern(/^\d{1,12}(\.\d{1,3})?$/));
@@ -80,6 +83,7 @@ export class Directory {
  show(entry:Entry|null){
    this.expanded.set('');
    this.profile.reset(entry?.profile??{});
+   if(entry)this.form.controls.code.disable();else this.form.controls.code.enable();
    this.form.reset({code:entry?.code??'', name:entry?.name??'',extra:entry?.extra??''});
    this.error.set('');this.message.set('');this.editing.set(entry);this.open.set(true);
    document.getElementById('record-form')?.scrollIntoView?.({block:'center'});
@@ -89,7 +93,7 @@ export class Directory {
    if(this.form.invalid||this.profile.invalid||this.busy())return;
    this.busy.set(true);
    this.error.set('');
-   const body={...this.form.getRawValue(),profile:this.profile.getRawValue(),version:this.editing()?.version};
+   const body={...this.form.getRawValue(),code:this.editing()?.code??this.form.controls.code.value,profile:this.profile.getRawValue(),version:this.editing()?.version};
    this.http.post('/api/directory/'+this.kind,body).subscribe({
      next:()=>{
        this.busy.set(false);this.open.set(false);

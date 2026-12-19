@@ -1,3 +1,4 @@
+import {CalendarButton} from './calendar-button';
 import {ListState,ListControls,RemoveRecord} from './list-controls';
 import {MatSelectModule} from '@angular/material/select';
 import { t } from './i18n';
@@ -21,7 +22,7 @@ interface Job {
  quantity:number;due:string;completed:string|null;warehouse:string|null;total:number;
 }
 @Component({
- imports:[ListControls,RemoveRecord,MatSelectModule,InspectionPanel,DecimalPipe,DatePipe,RouterLink,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule,Movement],
+ imports:[CalendarButton,ListControls,RemoveRecord,MatSelectModule,InspectionPanel,DecimalPipe,DatePipe,RouterLink,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule,Movement],
  templateUrl:'./production.html'
 })
 export class Production {

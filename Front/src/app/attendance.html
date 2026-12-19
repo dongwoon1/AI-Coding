@@ -1,4 +1,4 @@
-<a routerLink="/" class="back">{{ t('← ホーム') }}</a>
+<a mat-button routerLink="/" class="back">{{ t('← ホーム') }}</a>
 <div class="heading"><div><span class="eyebrow">Attendance</span><h1>{{ t('勤怠管理') }}</h1></div><a mat-stroked-button routerLink="/leave">{{ t('休暇申請') }}</a></div>
 @if(!session.external){<section class="panel">
 <h2>{{ t('自分の打刻 ·') }} {{session.profile.value()?.employee}}</h2>
@@ -7,7 +7,7 @@
 <form class="toolbar" [formGroup]="filters" (ngSubmit)="apply()">
 <div class="actions">
 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('勤務月') }}</mat-label>
-<input type="month" matInput formControlName="month" min="1900-01" max="9998-12"><mat-error>{{ t('年月を選択してください。') }}</mat-error></mat-form-field>
+<input #calendarField1 type="month" matInput formControlName="month" min="1900-01" max="9998-12"><calendar-button matSuffix [field]="calendarField1" [month]="true"/><mat-error>{{ t('年月を選択してください。') }}</mat-error></mat-form-field>
 @if(session.profile.value()?.admin){
 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('照会する社員') }}</mat-label>
 <select matNativeControl formControlName="employee"><option value="">{{session.external?t('すべて'):t('自分')}}</option>
@@ -31,5 +31,6 @@
 <td>{{row.seconds!==null?duration(row.seconds):'—'}}</td><td><span class="tag" [class.idle]="!!row.ended">{{row.ended?t('退勤済み'):t('勤務中')}}</span>@if(row.ended){<remove-record area="attendance" [recordKey]="row.key" [label]="row.name+' · '+row.started" (removed)="page.set(1);history.reload()"/>}</td></tr>
 }@empty{<tr><td colspan="5" class="empty">{{ t('この月の打刻記録はありません。') }}</td></tr>}
 </tbody></table></div>
+<list-controls [bottom]="true" [state]="listState" [total]="history.hasValue()?history.value().length:0"/>
 <p class="muted">{{ t('日本時間の出勤日を基準に集計します。経過時間には休憩を含み、勤務中の記録は合計に含みません。') }}</p>
 }@else{<p role="status">{{ t('読み込み中…') }}</p>}

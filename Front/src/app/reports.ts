@@ -1,3 +1,4 @@
+import {CalendarButton} from './calendar-button';
 import {ListState,ListControls} from './list-controls';
 import { t,language } from './i18n';
 import {Component,computed,signal} from '@angular/core';
@@ -15,7 +16,7 @@ interface Day extends Values {day:string;sales:number;purchases:number}
 interface Partner extends Values {code:string;name:string;orders:number}
 
 @Component({
- imports:[ListControls,ReactiveFormsModule,RouterLink,MatButtonModule,MatFormFieldModule,MatInputModule],
+ imports:[CalendarButton,ListControls,ReactiveFormsModule,RouterLink,MatButtonModule,MatFormFieldModule,MatInputModule],
  templateUrl:'./reports.html',
  styleUrl:'./reports.css'
 })

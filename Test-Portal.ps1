@@ -98,6 +98,11 @@ try {
     foreach ($kind in 'partners','departments','employees','items','warehouses') {
         $extra=if ($kind -eq 'employees') {'D01'} else {'kg'}
         $entry=@{code=$uid;name="O'Brien-$uid";extra=$extra}
+        if ($kind -eq 'employees') {
+            $entry.profile=@{position='Unknown title'}
+            Test-Api POST directory/employees 400 $entry
+            $entry.profile.position='Systems Engineer'
+        }
         if ($kind -eq 'partners') {
             $entry.profile=@{email='invalid';type='both'}
             Test-Api POST directory/partners 400 $entry
@@ -107,6 +112,9 @@ try {
         Test-Api POST "directory/$kind" 409 $entry
         $row=Test-Api GET "directory/${kind}?q=$uid" 200
         if ($row.name -ne $entry.name -or !$row.version) {throw 'Directory mismatch'}
+        if ($kind -eq 'employees') {
+            Test-Api POST directory/employees 400 @{code='E02';name='Test';extra='D01';profile=$entry.profile;version=$row.version}
+        }
         $entry.version=$row.version
         $entry.name="Updated-$uid"
         Test-Api POST "directory/$kind" 204 $entry
@@ -263,7 +271,7 @@ try {
     $csv=Invoke-WebRequest "$base/api/reports/partners?month=2026-12&csv=true" -WebSession $client
     $rows=([Text.Encoding]::UTF8.GetString($csv.RawContentStream.ToArray()).TrimStart([char]0xFEFF)) | ConvertFrom-Csv
     $match=$rows | Where-Object {$_.'取引先コード' -eq $testPartner.code}
-    if ($match.'取引先名' -ne ("'"+$testPartner.name) -or [decimal]$match.'受注額' -ne 17) {throw 'Invalid CSV'}
+    if ($match.'取引先名' -ne ("'"+$testPartner.name) -or [decimal]$match.'受注額 (USD)' -ne 17) {throw 'Invalid CSV'}
     Test-Api PUT accounts/demo01/temporary 400 @{current=$password;password=($password+'x')}
     Test-Api PUT "accounts/$uid/temporary" 400 @{current=($password+'x');password=($password+'y')}
     $adminClient=$client

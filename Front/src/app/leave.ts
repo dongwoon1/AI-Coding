@@ -1,3 +1,4 @@
+import {CalendarButton} from './calendar-button';
 import {ListState,ListControls,RemoveRecord} from './list-controls';
 import {MatSelectModule} from '@angular/material/select';
 import { t } from './i18n';
@@ -17,7 +18,7 @@ interface LeaveRequest {
  note:string;status:string;approver:string|null;reviewed:string|null;comment:string|null;total:number;
 }
 @Component({
- imports:[ListControls,RemoveRecord,MatSelectModule,RouterLink,DatePipe,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule],
+ imports:[CalendarButton,ListControls,RemoveRecord,MatSelectModule,RouterLink,DatePipe,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule],
  templateUrl:'./leave.html',styles:['.note{overflow-wrap:anywhere;white-space:pre-wrap} [aria-pressed=true]{background:#d9f1ea}']
 })
 export class LeavePage {

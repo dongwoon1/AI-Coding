@@ -1,4 +1,4 @@
-<div class="actions"><a class="back" routerLink="/">{{ t('← ホーム') }}</a><a class="back" routerLink="/attendance">{{ t('勤怠管理') }}</a></div>
+<div class="actions"><a mat-button class="back" routerLink="/">{{ t('← ホーム') }}</a><a mat-button class="back" routerLink="/attendance">{{ t('勤怠管理') }}</a></div>
 <div class="heading">
  <div><span class="eyebrow">Leave requests</span><h1>{{ t('休暇申請') }}</h1></div>
  @if(!review()){<button mat-flat-button [disabled]="busy()||creating()" (click)="create()">{{ t('＋ 新規申請') }}</button>}
@@ -15,8 +15,8 @@
 <mat-form-field appearance="outline"><mat-label>{{ t('区分') }}</mat-label><select matNativeControl formControlName="category">
 <option value="paid">{{ t('有給休暇') }}</option><option value="special">{{ t('特別休暇') }}</option><option value="other">{{ t('その他') }}</option>
 </select></mat-form-field>
-<mat-form-field appearance="outline"><mat-label>{{ t('開始日') }}</mat-label><input matInput type="date" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" min="1900-01-01" max="9998-12-31" formControlName="starts"></mat-form-field>
-<mat-form-field appearance="outline"><mat-label>{{ t('終了日') }}</mat-label><input matInput type="date" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" min="1900-01-01" max="9998-12-31" formControlName="ends"></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{ t('開始日') }}</mat-label><input #calendarField1 matInput type="date" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" min="1900-01-01" max="9998-12-31" formControlName="starts"><calendar-button matSuffix [field]="calendarField1"/></mat-form-field>
+<mat-form-field appearance="outline"><mat-label>{{ t('終了日') }}</mat-label><input #calendarField2 matInput type="date" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" min="1900-01-01" max="9998-12-31" formControlName="ends"><calendar-button matSuffix [field]="calendarField2"/></mat-form-field>
 </div>
 @if(draft.controls.ends.value < draft.controls.starts.value){<p role="alert">{{ t('開始日以降の終了日を選択してください。') }}</p>}
 <mat-form-field appearance="outline" style="width:100%"><mat-label>{{ t('連絡事項（任意）') }}</mat-label><textarea matInput rows="2" maxlength="500" formControlName="note"></textarea></mat-form-field>
@@ -34,7 +34,7 @@
  </mat-select></mat-form-field><button mat-button (click)="apply()">{{ t('更新') }}</button>
  </div>
 </div>
-<list-controls [state]="listState"/>
+<list-controls [state]="listState" [total]="rows.hasValue()?(rows.value()[0]?.total??0):0"/>
 @if(rows.error()){<p role="alert">{{ t('一覧を読み込めませんでした。') }}</p>}
 @else if(rows.hasValue()){
  @let list=rows.value();
@@ -63,7 +63,5 @@
   }@else{<button mat-stroked-button [disabled]="busy()" (click)="comment.reset();decide(row,'withdrawn')">{{ t('申請を取り下げる') }}</button>}
  <remove-record area="leave" [recordKey]="row.id" [label]="row.name+' · '+row.starts" (removed)="page.set(1);rows.reload()"/></article>
  }@empty{<p class="panel empty">{{ t('該当する申請はありません。') }}</p>}
- <div class="pager"><span>{{ t('全') }} {{list[0]?.total??0}} {{ t('件') }}</span><div class="actions">
- <button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">{{ t('前へ') }}</button>
- {{page()}} {{ t('ページ') }}<button mat-stroked-button [disabled]="!listState.size()||page()*listState.size()>=(list[0]?.total??0)" (click)="page.set(page()+1)">{{ t('次へ') }}</button></div></div>
+ <list-controls [bottom]="true" [state]="listState" [total]="rows.hasValue()?(rows.value()[0]?.total??0):0"/>
 }@else{<p role="status">{{ t('読み込み中…') }}</p>}

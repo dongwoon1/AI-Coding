@@ -1,3 +1,6 @@
+import {MatButtonModule} from '@angular/material/button';
+import {MatInputModule} from '@angular/material/input';
+import {MatFormFieldModule} from '@angular/material/form-field';
 import {Component,inject,input,output,signal} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {Session} from './session';
@@ -16,44 +19,52 @@ export class ListState {
 
 @Component({
  selector:'list-controls',
+ imports:[MatButtonModule,MatInputModule,MatFormFieldModule],
  template:`
  <div class="controls">
-  <label>{{t('表示件数')}}
-   <select #picker [value]="state().size()" (change)="state().resize(+picker.value)">
-     @for(n of [10,20,50];track n){<option [value]="n">{{n}}</option>}
-     @if(session.profile.value()?.admin){<option value="0">{{t('すべて')}}</option>}
-   </select>
-  </label>
-  @if(total()!==undefined){
-   <span>{{total()}} {{t('件')}}</span>
-   @if(state().size() && total()!>state().size()){
-    <button type="button" [disabled]="state().page()===1" (click)="state().page.set(state().page()-1)">{{t('前へ')}}</button>
-    {{state().page()}} {{t('ページ')}}
-    <button type="button" [disabled]="state().page()*state().size()>=total()!" (click)="state().page.set(state().page()+1)">{{t('次へ')}}</button>
-   }
+  @if(!bottom()){
+   <mat-form-field appearance="outline" subscriptSizing="dynamic">
+     <mat-label>{{t('表示件数')}}</mat-label>
+     <select matNativeControl #sizePicker [value]="state().size()" (change)="state().resize(+sizePicker.value);turned.emit()">
+       @for(n of [10,20,50];track n){<option [value]="n">{{n}}</option>}
+       @if(session.profile.value()?.admin){<option value="0">{{t('すべて')}}</option>}
+     </select>
+   </mat-form-field>
   }
+  <span>{{total()}} {{t('件')}}</span>
+  <div class="paging">
+    <button mat-stroked-button type="button" [disabled]="state().page()===1" (click)="move(-1)">{{t('前へ')}}</button>
+    <span>{{state().page()}} / {{last()}}</span>
+    <button mat-stroked-button type="button" [disabled]="state().page()>=last()" (click)="move(1)">{{t('次へ')}}</button>
+  </div>
  </div>`,
  styles:`
- :host{display:block;margin:12px 0}
- .controls,label{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:#455e73}
+ :host{display:block;margin:14px 0}
+ .controls,.paging{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:#455e73}
  .controls{justify-content:flex-end}
- button,select{padding:6px 10px;border:1px solid #bdcdd7;border-radius:8px;background:white;color:#0b605e}
- button:disabled{opacity:.5}
+ .paging{flex-wrap:nowrap;font-variant-numeric:tabular-nums}
+ mat-form-field{width:145px;--mat-form-field-container-height:44px;--mat-form-field-container-vertical-padding:10px}
+ button{min-width:74px}
+ @media(max-width:600px){.controls,.paging{justify-content:center}.paging{width:100%}}
  @media print{:host{display:none}}
  `
 })
 export class ListControls {
+ readonly bottom=input(false);
+ readonly turned=output<void>();
+ last(){return this.state().size()?Math.max(1,Math.ceil(this.total()/this.state().size())):1;}
+ move(step:number){this.state().page.update(page=>page+step);this.turned.emit();}
  readonly session=inject(Session);
  readonly t=t;
  readonly state=input.required<ListState>();
- readonly total=input<number>();
+ readonly total=input.required<number>();
 }
 
 @Component({
- selector:'remove-record',
+ selector:'remove-record',imports:[MatButtonModule],
  template:`
  @if(session.profile.value()?.admin){
-   <button type="button" [disabled]="busy()" (click)="remove()">{{t('削除')}}</button>
+   <button mat-button type="button" [disabled]="busy()" (click)="remove()">{{t('削除')}}</button>
    @if(failed()){<span role="alert">{{t('削除できません。関連データや状態を確認してください。')}}</span>}
  }`,
  styles:`

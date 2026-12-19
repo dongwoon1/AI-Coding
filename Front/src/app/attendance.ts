@@ -1,3 +1,4 @@
+import {CalendarButton} from './calendar-button';
 import {ListState,ListControls,RemoveRecord} from './list-controls';
 import { t } from './i18n';
 import { Component,computed,inject,signal } from '@angular/core';
@@ -20,7 +21,7 @@ export function duration(seconds:number){
  return Math.floor(minutes/60)+t('時間') + ' '+String(minutes%60).padStart(2,'0')+t('分');
 }
 @Component({
- imports:[ListControls,RemoveRecord,DatePipe,MatButtonModule,MatInputModule,MatFormFieldModule,ReactiveFormsModule,RouterLink,Punch],
+ imports:[CalendarButton,ListControls,RemoveRecord,DatePipe,MatButtonModule,MatInputModule,MatFormFieldModule,ReactiveFormsModule,RouterLink,Punch],
  templateUrl:'./attendance.html'
 })
 export class Attendance {

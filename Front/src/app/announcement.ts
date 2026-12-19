@@ -1,3 +1,4 @@
+import {MatButtonModule} from '@angular/material/button';
 import {AuthorContact} from './author-contact';
 import {Component,inject} from '@angular/core';
 import {ActivatedRoute,RouterLink} from '@angular/router';
@@ -11,9 +12,9 @@ interface Article {
 }
 
 @Component({
- imports:[AuthorContact,RouterLink,DatePipe],
+ imports:[MatButtonModule,AuthorContact,RouterLink,DatePipe],
  template:`
- <a routerLink="/" class="back">{{t('← ホーム')}}</a>
+ <a mat-button routerLink="/" class="back">{{t('← ホーム')}}</a>
  @if(article.error() || (article.hasValue() && !article.value().length)){
    <p role="alert">{{t('お知らせを取得できません。')}}</p>
  }@else if(article.hasValue()){

@@ -13,7 +13,7 @@ import { Session } from './session';
  selector: 'app-root',
  imports: [MatMenu,MatMenuTrigger,MatMenuItem,Accounts,Navigator,RouterOutlet, RouterLink, Login],
  templateUrl: './app.html',
- styleUrl: './app.css',host:{'(window:keydown)':'shortcut($event)'}
+ styleUrl: './app.css'
 })
 export class App {
  readonly t=t;
@@ -29,13 +29,6 @@ export class App {
  readonly session = inject(Session);
  private readonly http = inject(HttpClient);
  private readonly router = inject(Router);
- readonly searchOpen=signal(false);
- shortcut(e:KeyboardEvent){
-   if(e.key!=='/'||e.altKey||e.ctrlKey||e.metaKey||this.searchOpen()||!this.session.profile.hasValue()||!this.session.profile.value()||this.session.profile.value()?.pending)return;
-   const target=e.target;
-   if(target instanceof HTMLElement && (target.isContentEditable||target.matches('input,textarea,select')))return;
-   e.preventDefault();this.searchOpen.set(true);
- }
  readonly error=signal('');
  logout(){
     this.http.post('/api/logout',{}).subscribe({

@@ -6,6 +6,15 @@ using System.Text.RegularExpressions;
 
 internal static class DirectoryApi
 {
+    private static readonly string[] Positions =
+    [
+        "Account Executive", "Buyer", "Chief Executive Officer", "Chief Financial Officer",
+        "Chief Operating Officer", "Chief Technology Officer", "Customer Service Manager",
+        "Design Engineer", "Director", "Financial Analyst", "General Manager", "HR Specialist",
+        "Intern", "Logistics Coordinator", "Maintenance Technician", "Manager", "Planner",
+        "Production Technician", "Quality Inspector", "Service Advisor", "Software Engineer",
+        "Supervisor", "Systems Engineer", "Team Lead", "Vice President"
+    ];
     private sealed record Catalog(string Table, string? Extra = null, bool AdminOnly = false);
     private static readonly Dictionary<string, Catalog> Catalogs = new()
     {
@@ -48,6 +57,7 @@ internal static class DirectoryApi
 
     public static void Map(RouteGroupBuilder api)
     {
+        api.MapGet("/employee-positions",()=>Positions).RequireAuthorization(p=>p.RequireRole("admin"));
         api.MapGet("/directory/{kind}", List);
         api.MapPost("/directory/{kind}", Save).RequireAuthorization(p => p.RequireRole("admin"));
         api.MapGet("/choices/{kind}", Choices);
@@ -95,7 +105,7 @@ internal static class DirectoryApi
         if(order==null) return Results.BadRequest();
         var direction=desc==true?"DESC":"ASC";
         var sql = $"""
-            SELECT t.code,t.name,{extra} AS extra,{label} AS label,t.xmin::text AS version,
+            SELECT t.code,t.name,{extra} AS extra,{label} AS label,CASE WHEN $3='employees' THEN t.code||':'||t.xmin::text ELSE t.xmin::text END AS version,
                    h.profile,h.editor,h.recorded,count(*) OVER() AS total
             FROM {catalog.Table} t {join}
             LEFT JOIN LATERAL (SELECT profile,editor,recorded FROM directory_history
@@ -110,7 +120,18 @@ internal static class DirectoryApi
     {
         if (!Catalogs.TryGetValue(kind, out var catalog)) return Results.NotFound();
         var code = input.Code?.Trim();
-        if (kind=="employees" && code=="SYSADMIN") return Results.BadRequest();
+        if (kind=="employees")
+        {
+            if (code=="SYSADMIN" || input.Profile==null || !input.Profile.TryGetValue("position",out var position)
+                || !Positions.Contains(position)) return Results.BadRequest();
+            // An edit token identifies one employee even if a bulk import shared the same xmin.
+            if (input.Version is string token)
+            {
+                var parts=token.Split(':');
+                if (parts.Length!=2 || parts[0]!=code) return Results.BadRequest();
+                input=input with { Version=parts[1] };
+            }
+        }
         var name = input.Name?.Trim();
         var extra = input.Extra?.Trim();
         if (!ValidProfile(kind,input.Profile) || !IsCode(code) || string.IsNullOrWhiteSpace(name) || name.Length > 100 || name.Any(char.IsControl) ||

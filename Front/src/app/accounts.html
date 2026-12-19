@@ -1,4 +1,4 @@
-@if(!session.profile.value()?.pending){<a class="back" routerLink="/">{{ t('← ホーム') }}</a>}
+@if(!session.profile.value()?.pending){<a mat-button class="back" routerLink="/">{{ t('← ホーム') }}</a>}
 @else{<p class="panel">{{ t('仮パスワードでログインしています。業務を開始する前に自分のパスワードを設定してください。') }}</p>}
 <div class="heading"><h1>{{ t('アカウント管理') }}</h1>
 @if(session.profile.value()?.admin){<button mat-flat-button [disabled]="busy()" (click)="target.set('');temporary.reset();create.reset();creating.set(!creating())">{{creating()?t('閉じる'):t('＋ 社員アカウント')}}</button>}
@@ -39,6 +39,7 @@
 <td>@if(!row.enabled&&!row.admin){<remove-record area="accounts" [recordKey]="row.login" (removed)="listState.page.set(1);accounts.reload()"/>}@if(!row.admin){<button mat-button [disabled]="busy()" (click)="select(row.login)">{{ t('仮パスワード発行') }}</button>}@if(!row.admin && row.configured){<button mat-stroked-button [disabled]="busy()" (click)="toggle(row)">{{row.enabled?t('無効にする'):t('有効にする')}}</button>}@else{—}</td></tr>
 }
 </tbody></table></div>
+<list-controls [bottom]="true" [state]="listState" [total]="accounts.value().length"/>
 <button mat-button (click)="history.set(!history())">{{history()?t('履歴を閉じる'):t('操作履歴（最新50件）')}}</button>
 @if(history()){
  @if(events.error()){<p role="alert">{{ t('履歴を取得できません。') }}<button mat-button (click)="events.reload()">{{ t('再試行') }}</button></p>}
@@ -47,7 +48,8 @@
  <div class="scroll"><table><thead><tr><th>{{ t('日時') }}</th><th>{{ t('対象ID') }}</th><th>{{ t('操作') }}</th><th>{{ t('実行者') }}</th></tr></thead>
  <tbody>@for(event of eventState.slice(events.value());track event.id){
  <tr><td>{{event.occurred|date:'yyyy/MM/dd HH:mm:ss':'+0900'}}</td><td>{{event.login}}</td><td>{{actions[event.action]}}</td><td>{{event.actor}}</td></tr>
- }</tbody></table></div>}
+ }</tbody></table></div>
+<list-controls [bottom]="true" [state]="eventState" [total]="events.value().length"/>}
 }
 }
 <form class="panel" [formGroup]="change" (ngSubmit)="update()">

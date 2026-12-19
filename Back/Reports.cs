@@ -63,22 +63,22 @@ internal static class Reports
         if (lang=="en")
         {
             output.Append(section=="daily"?"Date,Sales orders,Purchase orders":"Partner code,Partner name,Count");
-            output.Append(",Sales (JPY),Purchases (JPY),Unshipped (JPY),Unreceived (JPY)\r\n");
+            output.Append(",Sales (USD),Purchases (USD),Unshipped (USD),Unreceived (USD)\r\n");
         }
         else if (lang=="zh")
         {
             output.Append(section=="daily"?"日期,销售单数,采购单数":"往来单位编码,往来单位名称,笔数");
-            output.Append(",销售额（日元）,采购额（日元）,未发货金额（日元）,未收货金额（日元）\r\n");
+            output.Append(",销售额（USD）,采购额（USD）,未发货金额（USD）,未收货金额（USD）\r\n");
         }
         else if (lang=="ko")
         {
             output.Append(section=="daily"?"날짜,수주 건수,발주 건수":"거래처 코드,거래처명,건수");
-            output.Append(",수주액,발주액,미출하액,미입고액\r\n");
+            output.Append(",수주액 (USD),발주액 (USD),미출하액 (USD),미입고액 (USD)\r\n");
         }
         else
         {
             output.Append(section=="daily"?"日付,受注件数,発注件数":"取引先コード,取引先名,件数");
-            output.Append(",受注額,発注額,未出荷額,未入荷額\r\n");
+            output.Append(",受注額 (USD),発注額 (USD),未出荷額 (USD),未入荷額 (USD)\r\n");
         }
         while (await reader.ReadAsync(ct))
         {
