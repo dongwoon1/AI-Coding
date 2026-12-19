@@ -34,3 +34,22 @@ a.back{display:inline-block;text-decoration:none;font-weight:600;font-size:14px}
 @media print{body{background:white}app-root>header .account{display:none!important}app-root>header{color:#142e49!important;background:white!important}app-root>main{margin:8px auto!important;width:100%!important}}
 html:lang(ko) body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all}
 html:lang(ko) .eyebrow{letter-spacing:.04em}
+
+html{scroll-padding-top:90px}
+@media(max-width:740px){html{scroll-padding-top:150px}}
+.mat-mdc-select-panel.portal-status .mat-mdc-option{padding-inline:20px;text-align:left;min-height:42px}
+.mat-mdc-select-panel.portal-status .mdc-list-item__primary-text{padding-block:5px}
+select option{padding:6px 16px;text-align:left}
+.mat-mdc-form-field .mat-mdc-form-field-infix:has(input:is([type=date],[type=month])){
+ min-height:52px;padding-block:11px;min-width:0
+}
+.mat-mdc-form-field input.mat-mdc-input-element:is([type=date],[type=month]){
+ height:30px;min-height:30px;line-height:normal;padding-block:2px;box-sizing:border-box;max-width:100%
+}
+input:is([type=date],[type=month])::-webkit-datetime-edit{line-height:1.5;padding-block:1px}
+.sort-column{font:inherit;background:none;border:0;color:inherit;padding:5px 0}
+.sort-column:hover{color:#086859}
+body .mat-mdc-form-field{
+ --mat-form-field-container-height:52px;
+ --mat-form-field-container-vertical-padding:14px;
+}

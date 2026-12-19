@@ -47,15 +47,16 @@
  <button mat-flat-button [disabled]="busy()||form.invalid">{{ t('全社員に掲載') }}</button>
 </form>}
 @if(confirmation()){<p class="success" role="status">{{confirmation()}}</p>}
+<list-controls [state]="listState"/>
 @if(notices.error()){<p role="alert">{{ t('お知らせを取得できません。') }}<button mat-button (click)="notices.reload()">{{ t('再試行') }}</button></p>}
 @else if(notices.hasValue()){
  @let messages=notices.value();
  @for(n of messages;track n.code){
- <details><summary><strong>{{n.title}}</strong><span class="muted">{{n.published|date:'yyyy/MM/dd':'+0900'}}　<author-contact [name]="n.author" [email]="n.email"/></span></summary><a class="preview" [routerLink]="['/announcements',n.code]"><span>{{n.body}}{{n.more?'…':''}}</span><strong>{{t('全文を読む')}} →</strong></a></details>
+ <details><summary><strong>{{n.title}}</strong><span class="muted">{{n.published|date:'yyyy/MM/dd':'+0900'}}　<author-contact [name]="n.author" [email]="n.email"/></span></summary><a class="preview" [routerLink]="['/announcements',n.code]"><span>{{n.body}}{{n.more?'…':''}}</span><strong>{{t('全文を読む')}} →</strong></a><remove-record area="announcements" [recordKey]="n.code" [label]="n.title" (removed)="page.set(1);notices.reload()"/></details>
  }@empty{<p class="muted">{{ t('お知らせはありません。') }}</p>}
- @if(page()>1||(messages[0]?.total??0)>5){
+ @if(listState.size() && (page()>1||(messages[0]?.total??0)>listState.size())){
  <div class="pager"><button mat-button [disabled]="page()===1" (click)="page.set(page()-1)">{{ t('前へ') }}</button>
- {{page()}} {{ t('ページ') }}<button mat-button [disabled]="page()*5>=(messages[0]?.total??0)" (click)="page.set(page()+1)">{{ t('次へ') }}</button></div>
+ {{page()}} {{ t('ページ') }}<button mat-button [disabled]="!listState.size()||page()*listState.size()>=(messages[0]?.total??0)" (click)="page.set(page()+1)">{{ t('次へ') }}</button></div>
  }
 }
 </section>

@@ -1,3 +1,4 @@
+import {ListState,ListControls,RemoveRecord} from './list-controls';
 import { t } from './i18n';
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
@@ -13,11 +14,13 @@ interface Account { login:string;employee:string;name:string;admin:boolean;enabl
 
 @Component({
  selector:'portal-accounts',
- imports:[DatePipe,ReactiveFormsModule,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
+ imports:[ListControls,RemoveRecord,DatePipe,ReactiveFormsModule,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
  templateUrl:'./accounts.html'
 })
 export class Accounts {
  readonly t=t;
+ readonly eventState=new ListState();
+ readonly listState=new ListState();
  private readonly http=inject(HttpClient);
  readonly session=inject(Session);
  private readonly fb=inject(FormBuilder).nonNullable;

@@ -13,9 +13,10 @@ internal static class Leave
         api.MapPut("/leave/{id:guid}",Decide);
     }
 
-    private static async Task<IResult> List(string? scope, string? status, int? page,
+    private static async Task<IResult> List(string? scope, string? status, int? page, int? size,
         ClaimsPrincipal user, NpgsqlDataSource db, CancellationToken ct)
     {
+        if (!ListPage.TryRead(page,size,user,out var limit,out var offset)) return Results.BadRequest();
         if (scope is not (null or "self" or "review") ||
             status is not (null or "all" or "pending" or "approved" or "rejected" or "withdrawn") ||
             page is <1 or >1000000) return Results.BadRequest();
@@ -25,9 +26,9 @@ internal static class Leave
                 r.reviewer,v.name AS approver,r.review_note AS comment,r.reviewed,count(*) OVER() AS total
             FROM leave_requests r JOIN employees e ON e.code=r.employee
             LEFT JOIN employees v ON v.code=r.reviewer
-            WHERE (r.employee<>$1)=$2 AND ($3='all' OR r.status=$3)
-            ORDER BY r.submitted DESC,r.id LIMIT 15 OFFSET $4
-            """,ct,user.FindFirstValue("employee")!,scope=="review",status??"all",((page??1)-1)*15);
+            WHERE portal_visible('leave',r.id::text) AND (r.employee<>$1)=$2 AND ($3='all' OR r.status=$3)
+            ORDER BY r.submitted DESC,r.id LIMIT $5 OFFSET $4
+            """,ct,user.FindFirstValue("employee")!,scope=="review",status??"all",offset,limit);
     }
 
     private static async Task<IResult> Apply(Application input, ClaimsPrincipal user, NpgsqlDataSource db,CancellationToken ct)
@@ -46,7 +47,7 @@ internal static class Leave
         await using var cmd=new NpgsqlCommand("""
             INSERT INTO leave_requests(id,employee,category,starts,ends,note)
             SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS (
-                SELECT FROM leave_requests WHERE employee=$2 AND status IN ('pending','approved')
+                SELECT FROM leave_requests WHERE portal_visible('leave',id::text) AND employee=$2 AND status IN ('pending','approved')
                   AND starts<=$5 AND ends>=$4)
             """,conn,tx);
         cmd.Parameters.AddWithValue(input.Id);
@@ -69,7 +70,7 @@ internal static class Leave
         if (!withdraw && !user.IsInRole("admin")) return Results.Forbid();
         await using var cmd=db.CreateCommand("""
             UPDATE leave_requests SET status=$1,review_note=$2,reviewer=$3,reviewed=clock_timestamp()
-            WHERE id=$4 AND status='pending' AND (employee=$3)=$5
+            WHERE portal_visible('leave',id::text) AND id=$4 AND status='pending' AND (employee=$3)=$5
             """);
         cmd.Parameters.AddWithValue(input.Status);
         cmd.Parameters.AddWithValue(input.Note?.Trim()??"");

@@ -1,3 +1,4 @@
+import {ListState,ListControls,RemoveRecord} from './list-controls';
 import {AuthorContact} from './author-contact';
 import { t, menuLabel, locale } from './i18n';
 import { Component,computed,inject,signal } from '@angular/core';
@@ -18,17 +19,18 @@ interface Notice {more:boolean;code:string;title:string;author:string;email:stri
 
 @Component({
  selector:'portal-home',
- imports:[AuthorContact,DatePipe,Punch,RouterLink,ReactiveFormsModule,MatButtonModule,MatFormFieldModule,MatInputModule],
+ imports:[ListControls,RemoveRecord,AuthorContact,DatePipe,Punch,RouterLink,ReactiveFormsModule,MatButtonModule,MatFormFieldModule,MatInputModule],
  templateUrl:'./home.html',styleUrl:'./home.css'
 })
 export class Home {
  readonly t=t;
+ readonly listState=new ListState();
  readonly session=inject(Session);
  private readonly http=inject(HttpClient);
  readonly modules=httpResource<PortalModule[]>(()=>'/api/modules');
  readonly summary=httpResource<Summary[]>(()=>'/api/dashboard');
- readonly page=signal(1);
- readonly notices=httpResource<Notice[]>(()=>'/api/announcements?page='+this.page());
+ readonly page=this.listState.page;
+ readonly notices=httpResource<Notice[]>(()=>'/api/announcements?page='+this.page()+this.listState.params());
  readonly search=new FormControl('',{nonNullable:true});
  private readonly query=toSignal(this.search.valueChanges,{initialValue:''});
  readonly today=new Intl.DateTimeFormat(locale,{dateStyle:'full',timeZone:'Asia/Tokyo'}).format(new Date());

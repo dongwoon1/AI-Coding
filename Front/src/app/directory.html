@@ -49,16 +49,21 @@
 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ t('コード・名称・詳細を検索') }}</mat-label><input type="search" maxlength="100" matInput [formControl]="search"></mat-form-field>
 <button mat-button (click)="entries.reload()">{{ t('一覧を更新') }}</button>
 </div>
+<list-controls [state]="listState"/>
 @if(entries.error()){<p role="alert">{{ t('一覧を取得できません。権限と接続を確認してください。') }}</p>}
 @else if(entries.hasValue()){
 @let rows=entries.value();
-<div class="scroll"><table><thead><tr><th>{{ t('コード') }}</th><th>{{kind==='employees'?t('氏名'):t('名称')}}</th>@if(extra){<th>{{extra}}</th>}<th>{{labels[keys[0]]}}</th><th>{{ t('操作') }}</th></tr></thead>
+<div class="scroll"><table><thead><tr>@if(kind==='employees'){
+ @for(col of columns;track col[0]){
+ <th [attr.aria-sort]="sort()===col[0]?(descending()?'descending':'ascending'):'none'">
+ <button type="button" class="sort-column" (click)="orderBy(col[0])">{{col[1]}} {{sort()===col[0]?(descending()?'↓':'↑'):'↕'}}</button></th>}
+ }@else{<th>{{ t('コード') }}</th><th>{{kind==='employees'?t('氏名'):t('名称')}}</th>@if(extra){<th>{{extra}}</th>}<th>{{labels[keys[0]]}}</th>}<th>{{ t('操作') }}</th></tr></thead>
 <tbody>
 @for(row of rows;track row.code){
 <tr><td>{{row.code}}</td><td>{{row.name}}</td>@if(extra){<td>{{row.label}}</td>}
 <td>{{display(keys[0],row.profile?.[keys[0]])}}</td>
 <td><button mat-button [attr.aria-expanded]="expanded()===row.code" (click)="expanded.set(expanded()===row.code?'':row.code)">{{expanded()===row.code?t('閉じる'):t('詳細')}}</button>
-@if(session.profile.value()?.admin){<button mat-button (click)="show(row)" [disabled]="open()">{{ t('編集') }}</button>}</td></tr>
+@if(session.profile.value()?.admin){<button mat-button (click)="show(row)" [disabled]="open()">{{ t('編集') }}</button><remove-record [area]="kind" [recordKey]="row.code" [label]="row.name" (removed)="expanded.set('');open.set(false);page.set(1);entries.reload()"/>}</td></tr>
 @if(expanded()===row.code){
 <tr><td [attr.colspan]="extra?5:4" style="background:#f6f9fc;white-space:normal;overflow-wrap:anywhere">
 <div class="fields">
@@ -80,6 +85,6 @@
 </tbody></table></div>
 <div class="pager"><span>{{ t('全') }} {{rows[0]?.total??0}} {{ t('件') }}</span>
 <div class="actions"><button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">{{ t('前へ') }}</button>
-{{page()}} {{ t('ページ') }}<button mat-stroked-button [disabled]="page()*15>=(rows[0]?.total??0)" (click)="page.set(page()+1)">{{ t('次へ') }}</button></div>
+{{page()}} {{ t('ページ') }}<button mat-stroked-button [disabled]="!listState.size()||page()*listState.size()>=(rows[0]?.total??0)" (click)="page.set(page()+1)">{{ t('次へ') }}</button></div>
 </div>
 }@else{<p role="status">{{ t('読み込み中…') }}</p>}

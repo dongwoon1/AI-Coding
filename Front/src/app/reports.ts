@@ -1,3 +1,4 @@
+import {ListState,ListControls} from './list-controls';
 import { t,language } from './i18n';
 import {Component,computed,signal} from '@angular/core';
 import {httpResource} from '@angular/common/http';
@@ -14,12 +15,13 @@ interface Day extends Values {day:string;sales:number;purchases:number}
 interface Partner extends Values {code:string;name:string;orders:number}
 
 @Component({
- imports:[ReactiveFormsModule,RouterLink,MatButtonModule,MatFormFieldModule,MatInputModule],
+ imports:[ListControls,ReactiveFormsModule,RouterLink,MatButtonModule,MatFormFieldModule,MatInputModule],
  templateUrl:'./reports.html',
  styleUrl:'./reports.css'
 })
 export class Reports {
  readonly t=t;
+ readonly listState=new ListState();
  readonly language=language;
  readonly month=signal(tokyoDate().slice(0,7));
  readonly period=new FormControl(this.month(),{nonNullable:true,validators:[Validators.required,Validators.pattern(/^\d{4}-(0[1-9]|1[0-2])$/)]});
@@ -38,7 +40,7 @@ export class Reports {
  readonly max=computed(()=>Math.max(1,...this.rows().map(row=>Math.max(+row.sold,+row.bought))));
  apply(){
     if(this.period.invalid)return;
-    this.month.set(this.period.value);this.daily.reload();this.partners.reload();
+    this.listState.page.set(1);this.month.set(this.period.value);this.daily.reload();this.partners.reload();
  }
  print(){window.print();}
 }

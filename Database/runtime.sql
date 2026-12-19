@@ -142,3 +142,40 @@ CREATE TABLE IF NOT EXISTS announcement_files (
 );
 CREATE INDEX IF NOT EXISTS notice_files_idx ON announcement_files(notice);
 GRANT SELECT,INSERT ON announcement_files TO portal_app;
+
+-- Logical deletion preserves foreign keys, audit trails and historical stock balances.
+CREATE TABLE IF NOT EXISTS portal_removals (
+ area text NOT NULL, record_key text NOT NULL, removed_by text NOT NULL REFERENCES accounts(login),
+ removed_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(area,record_key)
+);
+GRANT SELECT, INSERT ON portal_removals TO portal_app;
+CREATE OR REPLACE FUNCTION portal_visible(section text, ref text) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+ SELECT NOT EXISTS (SELECT FROM portal_removals WHERE area=section AND record_key=ref)
+$$;
+
+-- Reject stale editor submissions that reference archived master data.
+CREATE OR REPLACE FUNCTION require_active_reference() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE ref text:=to_jsonb(NEW)->>TG_ARGV[1];
+BEGIN
+ IF current_user='portal_app' AND ref IS NOT NULL THEN
+   PERFORM pg_advisory_xact_lock_shared(hashtext(TG_ARGV[0]||':'||ref),-41);
+   IF NOT portal_visible(TG_ARGV[0],ref) THEN
+     RAISE EXCEPTION 'Archived reference' USING ERRCODE='23503';
+   END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+DO $$
+DECLARE link record;
+BEGIN
+ FOR link IN SELECT * FROM (VALUES
+   ('employees','department','departments'),('accounts','employee','employees'),
+   ('orders','partner','partners'),('order_lines','item','items'),('production_jobs','product','items'),
+   ('inventory','warehouse','warehouses'),('inventory','item','items'),
+   ('stock_movements','warehouse','warehouses'),('stock_movements','item','items')
+ ) AS refs(tbl,col,area) LOOP
+   EXECUTE format('CREATE OR REPLACE TRIGGER %I BEFORE INSERT OR UPDATE OF %I ON %I FOR EACH ROW EXECUTE FUNCTION require_active_reference(%L,%L)',
+      'active_'||link.col,link.col,link.tbl,link.area,link.col);
+ END LOOP;
+END $$;

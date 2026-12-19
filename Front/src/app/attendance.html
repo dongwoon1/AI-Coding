@@ -18,6 +18,7 @@
 <div class="actions"><button mat-flat-button>{{ t('表示') }}</button>@if(!session.external){<button mat-button type="button" (click)="own()">{{ t('自分の今月') }}</button>}</div>
 </form>
 @if(people.error()){<p role="alert">{{ t('社員を取得できません。') }}<button mat-button (click)="people.reload()">{{ t('再試行') }}</button></p>}
+<list-controls [state]="listState" [total]="history.hasValue()?history.value().length:0"/>
 @if(history.error()){<p role="alert">{{ t('履歴を取得できません。') }}<button mat-button (click)="history.reload()">{{ t('再試行') }}</button></p>}
 @else if(history.hasValue()){
 <div class="heading"><strong>{{query().month}} · {{query().employee||(session.external?t('すべて'):session.profile.value()?.employee)}}</strong>
@@ -27,11 +28,8 @@
 <tbody>
 @for(row of visible();track row.employee+row.started){
 <tr><td>{{row.name}} ({{row.employee}})</td><td>{{row.started|date:'yyyy/MM/dd HH:mm:ss':'+0900'}}</td><td>{{row.ended?(row.ended|date:'yyyy/MM/dd HH:mm:ss':'+0900'):'—'}}</td>
-<td>{{row.seconds!==null?duration(row.seconds):'—'}}</td><td><span class="tag" [class.idle]="!!row.ended">{{row.ended?t('退勤済み'):t('勤務中')}}</span></td></tr>
+<td>{{row.seconds!==null?duration(row.seconds):'—'}}</td><td><span class="tag" [class.idle]="!!row.ended">{{row.ended?t('退勤済み'):t('勤務中')}}</span>@if(row.ended){<remove-record area="attendance" [recordKey]="row.key" [label]="row.name+' · '+row.started" (removed)="page.set(1);history.reload()"/>}</td></tr>
 }@empty{<tr><td colspan="5" class="empty">{{ t('この月の打刻記録はありません。') }}</td></tr>}
 </tbody></table></div>
-@if(history.value().length>size){
-<div class="pager"><button mat-button [disabled]="page()===1" (click)="page.set(page()-1)">{{t('前へ')}}</button>
-{{page()}} {{t('ページ')}}<button mat-button [disabled]="page()*size>=history.value().length" (click)="page.set(page()+1)">{{t('次へ')}}</button></div>}
 <p class="muted">{{ t('日本時間の出勤日を基準に集計します。経過時間には休憩を含み、勤務中の記録は合計に含みません。') }}</p>
 }@else{<p role="status">{{ t('読み込み中…') }}</p>}

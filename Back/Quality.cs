@@ -37,7 +37,7 @@ internal static class Quality
         await LockJob(conn,tx,job,ct);
         await using var cmd=new NpgsqlCommand("""
             INSERT INTO inspections(job,heat,verdict,note,inspector)
-            SELECT j.code,$2,$3,$4,$5 FROM production_jobs j WHERE j.code=$1
+            SELECT j.code,$2,$3,$4,$5 FROM production_jobs j WHERE portal_visible('production',j.code) AND j.code=$1
               AND NOT EXISTS(SELECT FROM stock_movements WHERE job=j.code)
               AND coalesce((SELECT max(id) FROM inspections WHERE job=j.code),0)=$6
             RETURNING id

@@ -1,7 +1,9 @@
+import {MatMenu,MatMenuTrigger,MatMenuItem} from '@angular/material/menu';
 import { t, language, changeLanguage } from './i18n';
 import { Accounts } from './accounts';
 import {Login} from './login';
 import { Navigator } from './navigator';
+import {sections} from './sections';
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -9,12 +11,13 @@ import { Session } from './session';
 
 @Component({
  selector: 'app-root',
- imports: [Accounts,Navigator,RouterOutlet, RouterLink, Login],
+ imports: [MatMenu,MatMenuTrigger,MatMenuItem,Accounts,Navigator,RouterOutlet, RouterLink, Login],
  templateUrl: './app.html',
  styleUrl: './app.css',host:{'(window:keydown)':'shortcut($event)'}
 })
 export class App {
  readonly t=t;
+ readonly sections=sections;
  readonly language=language;
  // Display hint for the local demo launcher only. The server isolates the data.
  readonly demoNotice=location.hostname==='127.0.0.1' && location.port==='5185'
@@ -26,12 +29,12 @@ export class App {
  readonly session = inject(Session);
  private readonly http = inject(HttpClient);
  private readonly router = inject(Router);
- readonly menu=signal(false);
+ readonly searchOpen=signal(false);
  shortcut(e:KeyboardEvent){
-   if(e.key!=='/'||e.altKey||e.ctrlKey||e.metaKey||this.menu()||!this.session.profile.hasValue()||!this.session.profile.value()||this.session.profile.value()?.pending)return;
+   if(e.key!=='/'||e.altKey||e.ctrlKey||e.metaKey||this.searchOpen()||!this.session.profile.hasValue()||!this.session.profile.value()||this.session.profile.value()?.pending)return;
    const target=e.target;
    if(target instanceof HTMLElement && (target.isContentEditable||target.matches('input,textarea,select')))return;
-   e.preventDefault();this.menu.set(true);
+   e.preventDefault();this.searchOpen.set(true);
  }
  readonly error=signal('');
  logout(){

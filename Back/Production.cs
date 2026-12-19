@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Npgsql;
 
 internal static class Production
@@ -8,8 +9,9 @@ internal static class Production
         api.MapGet("/production", List);
         api.MapPost("/production", Create).RequireAuthorization(p=>p.RequireRole("admin"));
     }
-    private static async Task<IResult> List(string? q, string? status, int? page, NpgsqlDataSource db, CancellationToken ct)
+    private static async Task<IResult> List(string? q, string? status, int? page, int? size, ClaimsPrincipal user,  NpgsqlDataSource db, CancellationToken ct)
     {
+        if (!ListPage.TryRead(page,size,user,out var limit,out var offset)) return Results.BadRequest();
         if (q?.Length > 100 || page is < 1 or > 1000000 || status is not (null or "all" or "open" or "done" or "late" or "hold"))
             return Results.BadRequest();
         return await PortalDb.Rows(db, """
@@ -17,11 +19,11 @@ internal static class Production
                 j.quantity,j.due_on AS due,m.posted_at AS completed,m.warehouse,v.heat,v.verdict,count(*) OVER() AS total
             FROM production_jobs j JOIN items i ON i.code=j.product LEFT JOIN stock_movements m ON m.job=j.code
             LEFT JOIN LATERAL (SELECT heat,verdict FROM inspections WHERE job=j.code ORDER BY id DESC LIMIT 1) v ON true
-            WHERE strpos(lower(concat_ws(' ',j.code,j.order_code,j.product,i.name,v.heat)),lower($1))>0
+            WHERE portal_visible('production',j.code) AND strpos(lower(concat_ws(' ',j.code,j.order_code,j.product,i.name,v.heat)),lower($1))>0
               AND ($2='all' OR ($2='hold' AND v.verdict='hold') OR (m.id IS NOT NULL AND $2='done') OR (m.id IS NULL AND
                   ($2='open' OR ($2='late' AND j.due_on<(now() AT TIME ZONE 'Asia/Tokyo')::date))))
-            ORDER BY m.id IS NOT NULL,j.due_on,j.code LIMIT 15 OFFSET $3
-            """,ct,q?.Trim()??"",status??"all",((page??1)-1)*15);
+            ORDER BY m.id IS NOT NULL,j.due_on,j.code LIMIT $4 OFFSET $3
+            """,ct,q?.Trim()??"",status??"all",offset,limit);
     }
 
     private static async Task<IResult> Create(Job input, NpgsqlDataSource db, CancellationToken ct)
@@ -38,10 +40,10 @@ internal static class Production
             await Orders.LockOrder(conn,tx,input.Order,ct);
             await using var check = new NpgsqlCommand("""
                 SELECT 1 FROM order_lines l JOIN orders o ON o.code=l.order_code
-                WHERE NOT EXISTS(SELECT FROM order_cancellations WHERE order_code=o.code)
+                WHERE portal_visible('orders',o.code) AND NOT EXISTS(SELECT FROM order_cancellations WHERE order_code=o.code)
                   AND l.order_code=$1 AND l.line_no=$2 AND l.item=$3 AND o.kind='sale' AND o.ordered_on<=$4
                   AND l.quantity>=$5+coalesce((SELECT sum(quantity) FROM production_jobs
-                      WHERE order_code=$1 AND line_no=$2),0)
+                      WHERE portal_visible('production',code) AND order_code=$1 AND line_no=$2),0)
                 """,conn,tx);
             check.Parameters.AddWithValue(input.Order);
             check.Parameters.AddWithValue(line);

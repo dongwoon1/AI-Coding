@@ -68,13 +68,14 @@ internal static class DirectoryApi
         if (!Catalogs.TryGetValue(kind, out var catalog))
             return Task.FromResult(Results.NotFound());
         if (catalog.AdminOnly && !user.IsInRole("admin")) return Task.FromResult(Results.Forbid());
-        var filter = kind == "employees" ? "WHERE department IS NOT NULL" : "";
+        var filter = $"WHERE portal_visible('{catalog.Table}',code)" + (kind=="employees"?" AND department IS NOT NULL":"");
         return PortalDb.Rows(db, $"SELECT code,name FROM {catalog.Table} {filter} ORDER BY code", ct);
     }
 
-    private static async Task<IResult> List(string kind, string? q, int? page, NpgsqlDataSource db,
+    private static async Task<IResult> List(string kind, string? q, string? sort, bool? desc, int? page, int? size,  NpgsqlDataSource db,
         ClaimsPrincipal user, CancellationToken ct)
     {
+        if (!ListPage.TryRead(page,size,user,out var limit,out var offset)) return Results.BadRequest();
         if (!Catalogs.TryGetValue(kind, out var catalog)) return Results.NotFound();
         if (catalog.AdminOnly && !user.IsInRole("admin")) return Results.Forbid();
         if (q?.Length > 100 || page is < 1 or > 1000000) return Results.BadRequest();
@@ -83,16 +84,26 @@ internal static class DirectoryApi
         var extra = catalog.Extra is null ? "NULL::text" : $"t.{catalog.Extra}";
         var join = kind == "employees" ? "JOIN departments d ON t.department=d.code" : "";
         var label = kind == "employees" ? "d.name" : extra;
+        var order=sort switch
+        {
+            null or "code"=>"t.code",
+            "name"=>"lower(t.name)",
+            "department" when kind=="employees"=>"lower(d.name)",
+            "position" when kind=="employees"=>"lower(h.profile->>'position')",
+            _=>null
+        };
+        if(order==null) return Results.BadRequest();
+        var direction=desc==true?"DESC":"ASC";
         var sql = $"""
             SELECT t.code,t.name,{extra} AS extra,{label} AS label,t.xmin::text AS version,
                    h.profile,h.editor,h.recorded,count(*) OVER() AS total
             FROM {catalog.Table} t {join}
             LEFT JOIN LATERAL (SELECT profile,editor,recorded FROM directory_history
                WHERE kind=$3 AND code=t.code ORDER BY revision DESC LIMIT 1) h ON true
-            WHERE strpos(lower(concat_ws(' ',t.code,t.name,{extra},{label},h.profile::text)),lower($1))>0
-            ORDER BY t.code LIMIT 15 OFFSET $2
+            WHERE portal_visible($3,t.code) AND strpos(lower(concat_ws(' ',t.code,t.name,{extra},{label},h.profile::text)),lower($1))>0
+            ORDER BY {order} {direction} NULLS LAST,t.code LIMIT $4 OFFSET $2
             """;
-        return await PortalDb.Rows(db, sql, ct, q?.Trim() ?? "", ((page ?? 1)-1)*15,kind);
+        return await PortalDb.Rows(db, sql, ct, q?.Trim() ?? "", offset,kind,limit);
     }
 
     private static async Task<IResult> Save(string kind, Entry input, ClaimsPrincipal user, NpgsqlDataSource db, CancellationToken ct)
@@ -113,7 +124,7 @@ internal static class DirectoryApi
         var version = catalog.Extra is null ? "$3" : "$4";
         var sql = input.Version == null
             ? $"INSERT INTO {catalog.Table}(code,name{column}) VALUES($1,$2{parameter})"
-            : $"UPDATE {catalog.Table} SET name=$2{assign} WHERE code=$1 AND xmin::text={version}";
+            : $"UPDATE {catalog.Table} SET name=$2{assign} WHERE code=$1 AND xmin::text={version} AND portal_visible('{catalog.Table}',code)";
         // Historical quantities keep their original unit.
         if (kind=="items" && input.Version!=null) sql+=" AND unit=$3";
         await using var conn=await db.OpenConnectionAsync(ct);

@@ -12,6 +12,7 @@
 <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{history?t('倉庫・品目・理由・溶鋼番号'):t('倉庫・品目')}}</mat-label><input type="search" maxlength="100" matInput [formControl]="search"></mat-form-field>
 @if(!history){<label><input type="checkbox" [checked]="low()" (change)="low.set(!low());page.set(1)"> {{ t('補充対象のみ') }}</label>}
 <button mat-flat-button>{{ t('検索') }}</button><button mat-button type="button" (click)="search.reset();low.set(false);apply()">{{ t('クリア') }}</button></form>
+<list-controls [state]="listState"/>
 @if(rows.error()){<p role="alert">{{ t('読み込みに失敗しました。') }}<button mat-button (click)="rows.reload()">{{ t('再試行') }}</button></p>}
 @else if(rows.hasValue()){
 @let list=rows.value();
@@ -33,5 +34,5 @@
 </tbody></table></div>
 <div class="pager"><span>{{ t('全') }} {{list[0]?.total??0}} {{ t('件') }}</span><div class="actions">
 <button mat-stroked-button [disabled]="page()===1" (click)="page.set(page()-1)">{{ t('前へ') }}</button>{{page()}} {{ t('ページ') }}
-<button mat-stroked-button [disabled]="page()*15>=(list[0]?.total??0)" (click)="page.set(page()+1)">{{ t('次へ') }}</button></div></div>
+<button mat-stroked-button [disabled]="!listState.size()||page()*listState.size()>=(list[0]?.total??0)" (click)="page.set(page()+1)">{{ t('次へ') }}</button></div></div>
 }@else{<p role="status">{{ t('読み込み中…') }}</p>}

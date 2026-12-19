@@ -87,6 +87,12 @@ try {
     $uid=[guid]::NewGuid().ToString('N').Substring(0,10)
     Test-Api GET directory/bogus 404
     Test-Api GET directory/partners?page=0 400
+    Test-Api GET 'directory/employees?sort=invalid' 400
+    Test-Api GET 'directory/partners?size=15' 400
+    $null=Test-Api GET 'directory/employees?size=0&sort=position&desc=true' 200
+    $null=Test-Api GET 'orders?kind=purchase&size=20' 200
+    $null=Test-Api GET 'inventory?size=50' 200
+    Test-Api DELETE 'records/accounts/demo01' 409
     Test-Api POST directory/partners 400 @{code='bad code';name=' '}
     Test-Api POST directory/employees 400 @{code=$uid;name='Test';extra='missing'}
     foreach ($kind in 'partners','departments','employees','items','warehouses') {
@@ -207,6 +213,9 @@ try {
     $published=Test-Api POST announcements 201 @{title=$uid;body='Team announcement'}
     $messages=Test-Api GET 'announcements?page=1' 200
     if ($messages[0].code -ne $published.code -or !$messages[0].published) {throw 'Announcement not first'}
+    Test-Api DELETE "records/announcements/$($published.code)" 204
+    Test-Api DELETE "records/announcements/$($published.code)" 409
+    if(Test-Api GET "announcements/$($published.code)" 200){throw 'Deleted article is still visible'}
     # Independent requests must not issue the same stock twice.
     $handler=[System.Net.Http.HttpClientHandler]::new()
     $handler.CookieContainer=$client.Cookies
@@ -342,6 +351,8 @@ try {
     $month=([datetime]$start.stamp).ToUniversalTime().AddHours(9).ToString('yyyy-MM')
     $records=Test-Api GET "attendance?month=$month" 200
     if ('E01' -in $records.employee -or 'E02' -notin $records.employee) {throw 'Attendance isolation failed'}
+    Test-Api GET 'directory/partners?size=0' 400
+    Test-Api DELETE 'records/announcements/N01' 403
     Test-Api POST announcements 403 @{title='No';body='No'}
     Test-Api GET 'reports/daily?month=2026-12' 403
     $visible=Test-Api GET "search?q=$uid" 200

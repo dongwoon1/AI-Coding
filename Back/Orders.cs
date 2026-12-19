@@ -26,9 +26,9 @@ internal static class Orders
         await LockOrder(conn,tx,code,ct);
         await using var cmd=new NpgsqlCommand("""
             INSERT INTO order_cancellations(order_code,reason,employee)
-            SELECT code,$2,$3 FROM orders o WHERE o.code=$1
+            SELECT code,$2,$3 FROM orders o WHERE o.code=$1 AND portal_visible('orders',o.code)
               AND NOT EXISTS(SELECT FROM stock_movements WHERE order_code=o.code)
-              AND NOT EXISTS(SELECT FROM production_jobs WHERE order_code=o.code)
+              AND NOT EXISTS(SELECT FROM production_jobs WHERE portal_visible('production',code) AND order_code=o.code)
             ON CONFLICT DO NOTHING
             """,conn,tx);
         cmd.Parameters.AddWithValue(code);
@@ -47,9 +47,10 @@ internal static class Orders
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static async Task<IResult> List(string kind, string? partner, string? status, string? q, int? page, DateOnly? from, DateOnly? to,
+    private static async Task<IResult> List(string kind, string? partner, string? status, string? q, int? page, int? size, ClaimsPrincipal user,  DateOnly? from, DateOnly? to,
         NpgsqlDataSource db, CancellationToken ct)
     {
+        if (!ListPage.TryRead(page,size,user,out var limit,out var offset)) return Results.BadRequest();
         if ((!string.IsNullOrEmpty(partner) && !DirectoryApi.IsCode(partner)) || status is not (null or "all" or "open" or "done" or "cancelled") || kind is not ("sale" or "purchase") || q?.Length > 100 ||
             page is < 1 or > 1000000 || from > to) return Results.BadRequest();
         return await PortalDb.Rows(db, """
@@ -63,14 +64,14 @@ internal static class Orders
                 WHERE order_code IS NOT NULL GROUP BY order_code,line_no) m
                 ON m.order_code=l.order_code AND m.line_no=l.line_no
             LEFT JOIN order_cancellations c ON c.order_code=o.code
-            WHERE o.kind=$1 AND strpos(lower(concat_ws(' ',o.code,p.name,e.name)),lower($2))>0
+            WHERE portal_visible('orders',o.code) AND o.kind=$1 AND strpos(lower(concat_ws(' ',o.code,p.name,e.name)),lower($2))>0
               AND ($7='' OR o.partner=$7) AND o.ordered_on BETWEEN $3 AND $4
             GROUP BY o.code,p.name,e.name,c.order_code
             HAVING $6='all' OR ($6='cancelled' AND c.order_code IS NOT NULL)
               OR ($6 IN ('open','done') AND c.order_code IS NULL AND bool_and(l.quantity=coalesce(m.moved,0))=($6='done'))
-            ORDER BY o.ordered_on DESC,o.code DESC LIMIT 15 OFFSET $5
+            ORDER BY o.ordered_on DESC,o.code DESC LIMIT $8 OFFSET $5
             """, ct, kind, q?.Trim() ?? "", from ?? new DateOnly(1,1,2),
-            to ?? new DateOnly(9999,12,31), ((page??1)-1)*15, status??"all",partner??"");
+            to ?? new DateOnly(9999,12,31), offset, status??"all",partner??"",limit);
     }
 
     private static async Task<IResult> Details(string code, NpgsqlDataSource db, CancellationToken ct)
@@ -82,8 +83,8 @@ internal static class Orders
                 l.quantity-coalesce((SELECT sum(abs(delta)) FROM stock_movements m
                     WHERE m.order_code=l.order_code AND m.line_no=l.line_no),0) AS remaining,
                 l.quantity-coalesce((SELECT sum(quantity) FROM production_jobs j
-                    WHERE j.order_code=l.order_code AND j.line_no=l.line_no),0) AS unplanned
-            FROM order_lines l JOIN items i ON i.code=l.item WHERE l.order_code=$1 ORDER BY l.line_no
+                    WHERE portal_visible('production',j.code) AND j.order_code=l.order_code AND j.line_no=l.line_no),0) AS unplanned
+            FROM order_lines l JOIN items i ON i.code=l.item WHERE portal_visible('orders',l.order_code) AND l.order_code=$1 ORDER BY l.line_no
             """, ct, code);
     }
 

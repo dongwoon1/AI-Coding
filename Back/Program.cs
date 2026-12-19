@@ -60,6 +60,7 @@ Sessions.Map(app);
 app.MapPut("/api/password", Accounts.ChangePassword).RequireAuthorization().RequireRateLimiting("password");
 var api = app.MapGroup("/api").RequireAuthorization(p=>p.RequireAuthenticatedUser().RequireClaim("state","active"));
 Accounts.Map(api);
+Removals.Map(api);
 DirectoryApi.Map(api);
 Orders.Map(api);
 Stock.Map(api);

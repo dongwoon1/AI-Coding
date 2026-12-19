@@ -13,11 +13,11 @@ internal static class Dashboard
                 LEFT JOIN (SELECT order_code,line_no,sum(abs(delta)) AS moved FROM stock_movements
                     WHERE order_code IS NOT NULL GROUP BY order_code,line_no) m
                     ON m.order_code=l.order_code AND m.line_no=l.line_no
-                WHERE l.quantity>coalesce(m.moved,0)
+                WHERE portal_visible('orders',o.code) AND l.quantity>coalesce(m.moved,0)
                   AND NOT EXISTS(SELECT FROM order_cancellations WHERE order_code=o.code)
             ), jobs AS (
                 SELECT due_on FROM production_jobs j
-                WHERE NOT EXISTS(SELECT FROM stock_movements m WHERE m.job=j.code)
+                WHERE portal_visible('production',j.code) AND NOT EXISTS(SELECT FROM stock_movements m WHERE m.job=j.code)
             )
             SELECT count(*) FILTER(WHERE kind='sale') AS sales,
                 count(*) FILTER(WHERE kind='purchase') AS purchases,
@@ -31,8 +31,9 @@ internal static class Dashboard
         api.MapPost("/announcements", Publish).RequireAuthorization(p => p.RequireRole("admin"));
     }
 
-    private static async Task<IResult> List(int? page, NpgsqlDataSource db, CancellationToken ct)
+    private static async Task<IResult> List(int? page, int? size, ClaimsPrincipal user,  NpgsqlDataSource db, CancellationToken ct)
     {
+        if (!ListPage.TryRead(page,size,user,out var limit,out var offset)) return Results.BadRequest();
         if (page is < 1 or > 1000000) return Results.BadRequest();
         return await PortalDb.Rows(db, """
             SELECT a.code,a.title,left(a.body,600) AS body,length(a.body)>600 AS more,e.name AS author,t.published,
@@ -41,8 +42,8 @@ internal static class Dashboard
                  ORDER BY revision DESC LIMIT 1) END AS email,count(*) OVER() AS total
             FROM announcements a JOIN employees e ON a.author=e.code
             LEFT JOIN announcement_times t ON t.code=a.code
-            ORDER BY t.published DESC NULLS LAST,a.code DESC LIMIT 5 OFFSET $1
-            """,ct,((page??1)-1)*5);
+            WHERE portal_visible('announcements',a.code) ORDER BY t.published DESC NULLS LAST,a.code DESC LIMIT $2 OFFSET $1
+            """,ct,offset,limit);
     }
 
     private static Task<IResult> Detail(string code,NpgsqlDataSource db,CancellationToken ct) =>
@@ -54,12 +55,12 @@ internal static class Dashboard
               coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'name',filename,'type',media_type,
                 'size',octet_length(payload)) ORDER BY filename) FROM announcement_files WHERE notice=a.code),'[]') AS files
             FROM announcements a JOIN employees e ON a.author=e.code
-            LEFT JOIN announcement_times t ON t.code=a.code WHERE a.code=$1
+            LEFT JOIN announcement_times t ON t.code=a.code WHERE a.code=$1 AND portal_visible('announcements',a.code)
             """,ct,code);
 
     private static async Task<IResult> Download(string code,Guid id,bool? save,HttpContext context,NpgsqlDataSource db,CancellationToken ct)
     {
-        await using var cmd=db.CreateCommand("SELECT filename,media_type,payload FROM announcement_files WHERE notice=$1 AND id=$2");
+        await using var cmd=db.CreateCommand("SELECT filename,media_type,payload FROM announcement_files WHERE notice=$1 AND id=$2 AND portal_visible('announcements',notice)");
         cmd.Parameters.AddWithValue(code);
         cmd.Parameters.AddWithValue(id);
         await using var r=await cmd.ExecuteReaderAsync(ct);

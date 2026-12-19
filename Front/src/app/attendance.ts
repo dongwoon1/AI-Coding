@@ -1,3 +1,4 @@
+import {ListState,ListControls,RemoveRecord} from './list-controls';
 import { t } from './i18n';
 import { Component,computed,inject,signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -12,23 +13,23 @@ import { Session } from './session';
 import { Punch } from './punch';
 import type { Choice } from './directory';
 
-interface Shift {name:string;started:string;ended:string|null;employee:string;seconds:number|null}
+interface Shift {key:string;name:string;started:string;ended:string|null;employee:string;seconds:number|null}
 
 export function duration(seconds:number){
  const minutes=Math.floor(seconds/60);
  return Math.floor(minutes/60)+t('時間') + ' '+String(minutes%60).padStart(2,'0')+t('分');
 }
 @Component({
- imports:[DatePipe,MatButtonModule,MatInputModule,MatFormFieldModule,ReactiveFormsModule,RouterLink,Punch],
+ imports:[ListControls,RemoveRecord,DatePipe,MatButtonModule,MatInputModule,MatFormFieldModule,ReactiveFormsModule,RouterLink,Punch],
  templateUrl:'./attendance.html'
 })
 export class Attendance {
  readonly t=t;
+ readonly listState=new ListState();
  readonly session=inject(Session);
  readonly duration=duration;
- readonly page=signal(1);
- readonly size=50;
- readonly visible=computed(()=>this.history.hasValue()?this.history.value().slice((this.page()-1)*this.size,this.page()*this.size):[]);
+ readonly page=this.listState.page;
+ readonly visible=computed(()=>this.history.hasValue()?this.listState.slice(this.history.value()):[]);
  readonly people=httpResource<Choice[]>(()=>this.session.profile.value()?.admin?'/api/choices/employees':undefined);
  readonly filters=inject(FormBuilder).nonNullable.group({
   month:[tokyoDate().slice(0,7),[Validators.required,Validators.pattern(/^\d{4}-(0[1-9]|1[0-2])$/)]],

@@ -29,21 +29,23 @@
 }
 @if(accounts.error()){<p role="alert">{{ t('取得できませんでした。') }}<button mat-button (click)="accounts.reload()">{{ t('再試行') }}</button></p>}
 @if(accounts.hasValue()){
+<list-controls [state]="listState" [total]="accounts.value().length"/>
 <div class="scroll"><table>
 <thead><tr><th>{{ t('ログインID') }}</th><th>{{ t('社員コード') }}</th><th>{{ t('氏名') }}</th><th>{{ t('権限') }}</th><th>{{ t('状態') }}</th><th>{{ t('操作') }}</th></tr></thead>
 <tbody>
-@for(row of accounts.value();track row.login){
+@for(row of listState.slice(accounts.value());track row.login){
 <tr><td>{{row.login}}</td><td>{{row.employee}}</td><td>{{row.name}}</td><td>{{row.admin?t('管理者'):t('社員')}}</td>
 <td><span class="tag" [class.idle]="!row.enabled">{{row.configured?(row.enabled?t('有効'):t('無効')):t('初期設定待ち')}}</span> @if(row.pending){<span class="tag idle">{{ t('要変更') }}</span>}</td>
-<td>@if(!row.admin){<button mat-button [disabled]="busy()" (click)="select(row.login)">{{ t('仮パスワード発行') }}</button>}@if(!row.admin && row.configured){<button mat-stroked-button [disabled]="busy()" (click)="toggle(row)">{{row.enabled?t('無効にする'):t('有効にする')}}</button>}@else{—}</td></tr>
+<td>@if(!row.enabled&&!row.admin){<remove-record area="accounts" [recordKey]="row.login" (removed)="listState.page.set(1);accounts.reload()"/>}@if(!row.admin){<button mat-button [disabled]="busy()" (click)="select(row.login)">{{ t('仮パスワード発行') }}</button>}@if(!row.admin && row.configured){<button mat-stroked-button [disabled]="busy()" (click)="toggle(row)">{{row.enabled?t('無効にする'):t('有効にする')}}</button>}@else{—}</td></tr>
 }
 </tbody></table></div>
 <button mat-button (click)="history.set(!history())">{{history()?t('履歴を閉じる'):t('操作履歴（最新50件）')}}</button>
 @if(history()){
  @if(events.error()){<p role="alert">{{ t('履歴を取得できません。') }}<button mat-button (click)="events.reload()">{{ t('再試行') }}</button></p>}
  @else if(events.hasValue()){
+ <list-controls [state]="eventState" [total]="events.value().length"/>
  <div class="scroll"><table><thead><tr><th>{{ t('日時') }}</th><th>{{ t('対象ID') }}</th><th>{{ t('操作') }}</th><th>{{ t('実行者') }}</th></tr></thead>
- <tbody>@for(event of events.value();track event.id){
+ <tbody>@for(event of eventState.slice(events.value());track event.id){
  <tr><td>{{event.occurred|date:'yyyy/MM/dd HH:mm:ss':'+0900'}}</td><td>{{event.login}}</td><td>{{actions[event.action]}}</td><td>{{event.actor}}</td></tr>
  }</tbody></table></div>}
 }

@@ -1,3 +1,5 @@
+import {ListState,ListControls,RemoveRecord} from './list-controls';
+import {MatSelectModule} from '@angular/material/select';
 import { t } from './i18n';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {InspectionPanel} from './inspection';
@@ -19,18 +21,19 @@ interface Job {
  quantity:number;due:string;completed:string|null;warehouse:string|null;total:number;
 }
 @Component({
- imports:[InspectionPanel,DecimalPipe,DatePipe,RouterLink,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule,Movement],
+ imports:[ListControls,RemoveRecord,MatSelectModule,InspectionPanel,DecimalPipe,DatePipe,RouterLink,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule,Movement],
  templateUrl:'./production.html'
 })
 export class Production {
  readonly t=t;
+ readonly listState=new ListState();
  readonly session=inject(Session);
  private readonly fb=inject(FormBuilder).nonNullable;
  private readonly http=inject(HttpClient);
- readonly page=signal(1);
+ readonly page=this.listState.page;
  readonly query=signal('');
  readonly filters=this.fb.group({q:'',status:'all'});
- readonly rows=httpResource<Job[]>(()=>'/api/production?page='+this.page()+this.query());
+ readonly rows=httpResource<Job[]>(()=>'/api/production?page='+this.page()+this.listState.params()+this.query());
  readonly open=signal(false);
  readonly busy=signal(false);
  readonly items=httpResource<Choice[]>(()=>this.open()?'/api/choices/items':undefined);

@@ -1,3 +1,5 @@
+import {ListState,ListControls,RemoveRecord} from './list-controls';
+import {MatSelectModule} from '@angular/material/select';
 import { t } from './i18n';
 import {Component,inject,signal} from '@angular/core';
 import {DatePipe} from '@angular/common';
@@ -15,19 +17,20 @@ interface LeaveRequest {
  note:string;status:string;approver:string|null;reviewed:string|null;comment:string|null;total:number;
 }
 @Component({
- imports:[RouterLink,DatePipe,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule],
+ imports:[ListControls,RemoveRecord,MatSelectModule,RouterLink,DatePipe,ReactiveFormsModule,MatButtonModule,MatInputModule,MatFormFieldModule],
  templateUrl:'./leave.html',styles:['.note{overflow-wrap:anywhere;white-space:pre-wrap} [aria-pressed=true]{background:#d9f1ea}']
 })
 export class LeavePage {
  readonly t=t;
+ readonly listState=new ListState();
  readonly session=inject(Session);
  private readonly fb=inject(FormBuilder).nonNullable;
  private readonly http=inject(HttpClient);
- readonly page=signal(1);
+ readonly page=this.listState.page;
  readonly review=signal(this.session.external);
  readonly status=signal('all');
  readonly filters=this.fb.control('all');
- readonly rows=httpResource<LeaveRequest[]>(()=>'/api/leave?scope='+(this.review()?'review':'self')+'&status='+this.status()+'&page='+this.page());
+ readonly rows=httpResource<LeaveRequest[]>(()=>'/api/leave?scope='+(this.review()?'review':'self')+'&status='+this.status()+'&page='+this.page()+this.listState.params());
  readonly states:Record<string,string>={pending:t('申請中'),approved:t('承認済み'),rejected:t('差戻し'),withdrawn:t('取下げ')};
  readonly categories:Record<string,string>={paid:t('有給休暇'),special:t('特別休暇'),other:t('その他')};
  readonly draft=this.fb.group({

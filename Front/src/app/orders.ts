@@ -1,3 +1,5 @@
+import {ListState,ListControls,RemoveRecord} from './list-controls';
+import {MatSelectModule} from '@angular/material/select';
 import {language} from './i18n';
 import { t } from './i18n';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
@@ -18,7 +20,7 @@ import {tokyoDate} from './dates';
 import {Movement,Source} from './movement';
 
 @Component({
- imports:[DatePipe,Movement,ReactiveFormsModule,DecimalPipe,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
+ imports:[ListControls,RemoveRecord,MatSelectModule,DatePipe,Movement,ReactiveFormsModule,DecimalPipe,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
  templateUrl:'./orders.html',
  styles:[`
   @media print { .actions,.pager,.toolbar,button,.back,.success,.no-print,tr.exclude{display:none!important} .scroll{overflow:visible;border:none} table{white-space:normal;font-size:10pt} th,td{padding:8px} }
@@ -31,6 +33,7 @@ import {Movement,Source} from './movement';
 })
 export class OrdersPage {
  readonly t=t;
+ readonly listState=new ListState();
  readonly language=language;
  readonly movement=signal<Source|null>(null);
  move(order:string,line:Detail){
@@ -46,7 +49,7 @@ export class OrdersPage {
  private readonly http=inject(HttpClient);
  readonly filters=this.fb.group({q:'',partner:'',status:'all',from:'',to:''});
  readonly query=signal('');
- readonly page=signal(1);
+ readonly page=this.listState.page;
  readonly cancellation=signal('');
  readonly cancelReason=this.fb.control('',[Validators.required,Validators.pattern(/\S/),Validators.maxLength(240)]);
  readonly cancelError=signal('');
@@ -55,7 +58,7 @@ export class OrdersPage {
  readonly busy=signal(false);
  readonly message=signal('');
  readonly error=signal('');
- readonly orders=httpResource<Order[]>(()=>'/api/orders?kind='+this.kind+'&page='+this.page()+this.query());
+ readonly orders=httpResource<Order[]>(()=>'/api/orders?kind='+this.kind+'&page='+this.page()+this.listState.params()+this.query());
  readonly details=httpResource<Detail[]>(()=>this.selected()?'/api/orders/'+encodeURIComponent(this.selected()):undefined);
  readonly partners=httpResource<Choice[]>(()=>this.open()?'/api/choices/partners':undefined);
  readonly items=httpResource<Choice[]>(()=>this.open()?'/api/choices/items':undefined);
@@ -94,7 +97,7 @@ export class OrdersPage {
  removeLine(index:number){if(this.form.controls.lines.length>1)this.form.controls.lines.removeAt(index);}
  apply(){
    const {q,from,to,status,partner}=this.filters.getRawValue();
-   if(from && to && from>to)return;
+   if(this.filters.invalid || (from && to && from>to))return;
    this.page.set(1);this.selected.set('');this.cancellation.set('');
    this.query.set('&partner='+encodeURIComponent(partner)+'&status='+status+'&q='+encodeURIComponent(q.trim())+(from?'&from='+from:'')+(to?'&to='+to:''));
    this.orders.reload();

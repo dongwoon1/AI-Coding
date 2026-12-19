@@ -16,7 +16,7 @@ internal static class Accounts
             SELECT a.login, a.employee, e.name, a.enabled, coalesce(c.is_admin,false) AS admin,
                    c.login IS NOT NULL AS configured, EXISTS(SELECT FROM pending_password_changes p WHERE p.login=a.login) AS pending
             FROM accounts a JOIN employees e ON e.code=a.employee
-            LEFT JOIN credentials c ON c.login=a.login ORDER BY a.login
+            LEFT JOIN credentials c ON c.login=a.login WHERE portal_visible('accounts',a.login) ORDER BY a.login
             """, ct));
         admin.MapPost("", Create);
         admin.MapPut("/{login}/enabled", Toggle);
@@ -57,7 +57,7 @@ internal static class Accounts
         if (input.Enabled is null || login == user.Identity!.Name) return Results.BadRequest();
         await using var cmd = db.CreateCommand("""
             WITH changed AS (
-              UPDATE accounts SET enabled=$2 WHERE login=$1
+              UPDATE accounts SET enabled=$2 WHERE portal_visible('accounts',login) AND portal_visible('employees',employee) AND login=$1
               AND EXISTS (SELECT FROM credentials WHERE login=$1 AND NOT is_admin)
               RETURNING login
             ), revoked AS (
@@ -87,7 +87,7 @@ internal static class Accounts
             return Results.BadRequest();
         await using var cmd=db.CreateCommand("""
             WITH issued AS (
-              INSERT INTO credentials(login,password_hash) SELECT login,$2 FROM accounts WHERE login=$1
+              INSERT INTO credentials(login,password_hash) SELECT login,$2 FROM accounts WHERE portal_visible('accounts',login) AND portal_visible('employees',employee) AND login=$1
               ON CONFLICT(login) DO UPDATE SET password_hash=excluded.password_hash, version=gen_random_uuid()
               WHERE NOT credentials.is_admin RETURNING login
             )

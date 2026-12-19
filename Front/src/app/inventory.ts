@@ -1,3 +1,4 @@
+import {ListState,ListControls} from './list-controls';
 import { t } from './i18n';
 import {Component, inject, signal} from '@angular/core';
 import {DatePipe,DecimalPipe} from '@angular/common';
@@ -16,14 +17,15 @@ interface Stock {
 }
 
 @Component({
- imports:[DatePipe,DecimalPipe,ReactiveFormsModule,MatButtonModule,MatFormFieldModule,MatInputModule,RouterLink,Movement],
+ imports:[ListControls,DatePipe,DecimalPipe,ReactiveFormsModule,MatButtonModule,MatFormFieldModule,MatInputModule,RouterLink,Movement],
  templateUrl:'./inventory.html'
 })
 export class Inventory {
  readonly t=t;
+ readonly listState=new ListState();
  readonly history=inject(ActivatedRoute).snapshot.routeConfig?.path==='movements';
  readonly session=inject(Session);
- readonly page=signal(1);
+ readonly page=this.listState.page;
  readonly search=new FormControl('',{nonNullable:true});
  readonly low=signal(false);
  readonly term=signal('');
@@ -33,7 +35,7 @@ export class Inventory {
  }
  readonly open=signal(false);
  readonly message=signal('');
- readonly rows=httpResource<Stock[]>(()=>'/api/'+(this.history?'movements':'inventory')+'?page='+this.page()+'&q='+encodeURIComponent(this.term())+(this.history?'':'&low='+this.low()));
+ readonly rows=httpResource<Stock[]>(()=>'/api/'+(this.history?'movements':'inventory')+'?page='+this.page()+this.listState.params()+'&q='+encodeURIComponent(this.term())+(this.history?'':'&low='+this.low()));
  apply(){this.page.set(1);this.term.set(this.search.value.trim());this.rows.reload();}
  posted(balance:number){this.message.set(t('在庫を更新しました。反映後の数量：')+balance);this.open.set(false);this.apply();}
 }

@@ -8,16 +8,17 @@ internal static class Stock
 
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/inventory", (string? q, bool? low, int? page, NpgsqlDataSource db, CancellationToken ct) =>
-            List(false, q, page, db, ct,low??false));
-        api.MapGet("/movements", (string? q, int? page, NpgsqlDataSource db, CancellationToken ct) =>
-            List(true, q, page, db, ct));
+        api.MapGet("/inventory", (string? q, bool? low, int? page, int? size, ClaimsPrincipal user, NpgsqlDataSource db, CancellationToken ct) =>
+            List(false, q, page, size, user, db, ct,low??false));
+        api.MapGet("/movements", (string? q, int? page, int? size, ClaimsPrincipal user, NpgsqlDataSource db, CancellationToken ct) =>
+            List(true, q, page, size, user, db, ct));
         api.MapPost("/movements", Post).RequireAuthorization(p => p.RequireRole("admin"));
     }
 
-    private static async Task<IResult> List(bool history, string? q, int? page, NpgsqlDataSource db,
+    private static async Task<IResult> List(bool history, string? q, int? page, int? size, ClaimsPrincipal user,  NpgsqlDataSource db,
         CancellationToken ct, bool low=false)
     {
+        if (!ListPage.TryRead(page,size,user,out var limit,out var offset)) return Results.BadRequest();
         if (q?.Length > 100 || page is < 1 or > 1000000) return Results.BadRequest();
         const string inventory = """
             SELECT s.warehouse,w.name AS location,s.item,i.name,i.unit,s.quantity,profile.threshold,count(*) OVER() AS total
@@ -26,9 +27,9 @@ internal static class Stock
                 SELECT (profile->>'threshold')::numeric AS threshold FROM directory_history
                 WHERE kind='items' AND code=s.item ORDER BY revision DESC LIMIT 1
             ) profile ON true
-            WHERE strpos(lower(concat_ws(' ',w.name,w.code,i.name,i.code)),lower($1))>0
+            WHERE portal_visible('warehouses',s.warehouse) AND portal_visible('items',s.item) AND strpos(lower(concat_ws(' ',w.name,w.code,i.name,i.code)),lower($1))>0
               AND (NOT $3 OR s.quantity<=profile.threshold)
-            ORDER BY s.warehouse,s.item LIMIT 15 OFFSET $2
+            ORDER BY s.warehouse,s.item LIMIT $4 OFFSET $2
             """;
         const string movements = """
             SELECT s.id,s.posted_at AS posted,s.warehouse,w.name AS location,s.item,i.name,i.unit,
@@ -40,11 +41,11 @@ internal static class Stock
             LEFT JOIN stock_movements peer ON peer.id=CASE WHEN s.id=wt.issued THEN wt.received ELSE wt.issued END
             LEFT JOIN LATERAL (SELECT heat FROM inspections WHERE job=coalesce(s.job,pm.job) ORDER BY id DESC LIMIT 1) q ON true
             WHERE strpos(lower(concat_ws(' ',w.name,w.code,i.name,i.code,s.reason,s.order_code,s.job,q.heat,pm.job,peer.warehouse)),lower($1))>0
-            ORDER BY s.posted_at DESC,s.id LIMIT 15 OFFSET $2
+            ORDER BY s.posted_at DESC,s.id LIMIT $3 OFFSET $2
             """;
-        var offset=((page??1)-1)*15;
-        return history ? await PortalDb.Rows(db,movements,ct,q?.Trim()??"",offset)
-            : await PortalDb.Rows(db,inventory,ct,q?.Trim()??"",offset,low);
+
+        return history ? await PortalDb.Rows(db,movements,ct,q?.Trim()??"",offset,limit)
+            : await PortalDb.Rows(db,inventory,ct,q?.Trim()??"",offset,low,limit);
     }
 
     private static async Task<IResult> Post(Movement input, ClaimsPrincipal user, NpgsqlDataSource db, CancellationToken ct)
@@ -69,7 +70,7 @@ internal static class Stock
             await Orders.LockOrder(conn,tx,input.Order,ct);
             await using var check = new NpgsqlCommand("""
                 SELECT 1 FROM orders o JOIN order_lines l ON l.order_code=o.code
-                WHERE o.code=$1 AND NOT EXISTS(SELECT FROM order_cancellations WHERE order_code=o.code)
+                WHERE portal_visible('orders',o.code) AND o.code=$1 AND NOT EXISTS(SELECT FROM order_cancellations WHERE order_code=o.code)
                   AND l.line_no=$2 AND l.item=$3 AND (o.kind='purchase')=($4>0)
                 AND l.quantity>=abs($4)+coalesce((SELECT sum(abs(delta)) FROM stock_movements
                   WHERE order_code=$1 AND line_no=$2),0)
@@ -87,7 +88,7 @@ internal static class Stock
             verdict.Parameters.AddWithValue(input.Job);
             if (await verdict.ExecuteScalarAsync(ct) is "hold") return Results.Conflict();
             await using var check = new NpgsqlCommand("""
-                SELECT 1 FROM production_jobs WHERE code=$1 AND product=$2 AND quantity=$3
+                SELECT 1 FROM production_jobs WHERE portal_visible('production',code) AND code=$1 AND product=$2 AND quantity=$3
                 """,conn,tx);
             check.Parameters.AddWithValue(input.Job);
             check.Parameters.AddWithValue(input.Item!);
@@ -98,7 +99,7 @@ internal static class Stock
         {
             await Quality.LockJob(conn,tx,input.MaterialFor,ct);
             await using var job=new NpgsqlCommand("""
-                SELECT 1 FROM production_jobs j WHERE j.code=$1
+                SELECT 1 FROM production_jobs j WHERE portal_visible('production',j.code) AND j.code=$1
                  AND NOT EXISTS (SELECT FROM stock_movements WHERE job=j.code)
                 """,conn,tx);
             job.Parameters.AddWithValue(input.MaterialFor);

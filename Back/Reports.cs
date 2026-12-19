@@ -13,7 +13,7 @@ internal static class Reports
           FROM orders o JOIN order_lines l ON l.order_code=o.code
           LEFT JOIN LATERAL (SELECT sum(abs(delta)) AS moved FROM stock_movements
               WHERE order_code=o.code AND line_no=l.line_no) m ON true
-          WHERE o.ordered_on>=$1 AND o.ordered_on<$2
+          WHERE portal_visible('orders',o.code) AND o.ordered_on>=$1 AND o.ordered_on<$2
             AND NOT EXISTS(SELECT FROM order_cancellations WHERE order_code=o.code)
           GROUP BY o.code
         )

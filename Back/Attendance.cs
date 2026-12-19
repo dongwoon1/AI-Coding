@@ -44,10 +44,10 @@ internal static class Attendance
         if (employee!=own && !user.IsInRole("admin")) return Results.Forbid();
         if (employee.Length!=0 && !DirectoryApi.IsCode(employee)) return Results.BadRequest();
         return await PortalDb.Rows(db, """
-            SELECT employee,e.name,started_at AS started,ended_at AS ended,
+            SELECT employee,e.name,employee||':'||extract(epoch FROM started_at)::text AS key,started_at AS started,ended_at AS ended,
               floor(extract(epoch FROM (ended_at-started_at)))::bigint AS seconds
             FROM attendance JOIN employees e ON employee=e.code
-            WHERE ($1='' OR employee=$1) AND started_at>=($2::date::timestamp AT TIME ZONE 'Asia/Tokyo')
+            WHERE portal_visible('attendance',employee||':'||extract(epoch FROM started_at)::text) AND ($1='' OR employee=$1) AND started_at>=($2::date::timestamp AT TIME ZONE 'Asia/Tokyo')
              AND started_at<(($2::date+interval '1 month') AT TIME ZONE 'Asia/Tokyo')
             ORDER BY started_at DESC,employee
             """,ct,employee,first);

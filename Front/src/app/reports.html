@@ -22,8 +22,8 @@
  </div>
  </section>
  <div class="toolbar">
- <div class="actions"><button mat-stroked-button [attr.aria-pressed]="tab()==='daily'" (click)="tab.set('daily')">{{ t('日別明細') }}</button>
- <button mat-stroked-button [attr.aria-pressed]="tab()==='partners'" (click)="tab.set('partners')">{{ t('取引先別') }}</button></div>
+ <div class="actions"><button mat-stroked-button [attr.aria-pressed]="tab()==='daily'" (click)="listState.page.set(1);tab.set('daily')">{{ t('日別明細') }}</button>
+ <button mat-stroked-button [attr.aria-pressed]="tab()==='partners'" (click)="listState.page.set(1);tab.set('partners')">{{ t('取引先別') }}</button></div>
  <div class="actions">
  <a mat-stroked-button [href]="'/api/reports/'+tab()+'?month='+month()+'&csv=true&lang='+language" download>{{ t('CSVを保存') }}</a>
  <button mat-flat-button (click)="print()">{{ t('印刷') }}</button>
@@ -31,6 +31,7 @@
  @if(tab()==='partners' && partners.error()){<p role="alert">{{ t('取引先別の集計を取得できません。') }}</p>}
  @else if(tab()==='partners'&&!partners.hasValue()){<p role="status">{{ t('集計中…') }}</p>}
  @else{
+ <list-controls [state]="listState" [total]="tab()==='daily'?rows().length:(partners.hasValue()?partners.value().length:0)"/>
  <div class="scroll"><table>
  <thead><tr>
  @if(tab()==='daily'){<th>{{ t('日付') }}</th><th class="numeric">{{ t('受注件数') }}</th><th class="numeric">{{ t('発注件数') }}</th>}
@@ -39,11 +40,11 @@
  </tr></thead>
  <tbody>
  @if(tab()==='daily'){
- @for(d of rows();track d.day){
+ @for(d of listState.slice(rows());track d.day){
  <tr><td>{{d.day}}</td><td class="numeric">{{d.sales}}</td><td class="numeric">{{d.purchases}}</td>
  <td class="numeric">{{money(d.sold)}}</td><td class="numeric">{{money(d.bought)}}</td><td class="numeric">{{money(d.unshipped)}}</td><td class="numeric">{{money(d.inbound)}}</td></tr>}
  }@else if(partners.hasValue()){
- @for(p of partners.value();track p.code){
+ @for(p of listState.slice(partners.value());track p.code){
  <tr><td>{{p.code}}</td><td>{{p.name}}</td><td class="numeric">{{p.orders}}</td><td class="numeric">{{money(p.sold)}}</td><td class="numeric">{{money(p.bought)}}</td><td class="numeric">{{money(p.unshipped)}}</td><td class="numeric">{{money(p.inbound)}}</td></tr>
  }@empty{<tr><td colspan="7" class="empty">{{ t('この月の取引はありません。') }}</td></tr>}
  }

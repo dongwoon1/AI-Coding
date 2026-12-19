@@ -1,3 +1,4 @@
+import {ListState,ListControls,RemoveRecord} from './list-controls';
 import { t } from './i18n';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
@@ -17,21 +18,29 @@ interface Snapshot {revision:number;name:string;extra:string|null;editor:string;
 interface Entry extends Choice { profile?:Record<string,string>|null; extra:string|null;label:string|null;version:string;total:number }
 
 @Component({
- imports:[DatePipe,ReactiveFormsModule,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
+ imports:[ListControls,RemoveRecord,DatePipe,ReactiveFormsModule,RouterLink,MatButtonModule,MatInputModule,MatFormFieldModule],
  templateUrl:'./directory.html'
 })
 export class Directory {
  readonly t=t;
+ readonly listState=new ListState();
  readonly session=inject(Session);
  private readonly http=inject(HttpClient);
  private readonly fb=inject(FormBuilder).nonNullable;
  readonly kind=inject(ActivatedRoute).snapshot.routeConfig!.path!;
  readonly title:Record<string,string>={partners:t('取引先管理'),employees:t('社員管理'),departments:t('部署管理'),items:t('品目管理'),warehouses:t('倉庫管理')};
  readonly extra=this.kind==='employees'?t('部署'):this.kind==='items'?t('単位'):'';
- readonly page=signal(1);
+ readonly page=this.listState.page;
  readonly search=new FormControl('',{nonNullable:true});
  readonly term=toSignal(this.search.valueChanges.pipe(debounceTime(240),map(s=>s.trim()),distinctUntilChanged(),tap(()=>this.page.set(1))),{initialValue:''});
- readonly entries=httpResource<Entry[]>(()=>'/api/directory/'+this.kind+'?q='+encodeURIComponent(this.term())+'&page='+this.page());
+ readonly sort=signal('code');
+ readonly descending=signal(false);
+ readonly columns=[['code',t('コード')],['name',t('氏名')],['department',t('部署')],['position',t('役職')]];
+ orderBy(field:string){
+   this.descending.set(this.sort()===field && !this.descending());
+   this.sort.set(field);this.page.set(1);this.expanded.set('');
+ }
+ readonly entries=httpResource<Entry[]>(()=>'/api/directory/'+this.kind+'?q='+encodeURIComponent(this.term())+'&page='+this.page()+this.listState.params()+(this.kind==='employees'?'&sort='+this.sort()+'&desc='+this.descending():''));
  readonly departments=httpResource<Choice[]>(()=>this.kind==='employees'?'/api/choices/departments':undefined);
  readonly labels:Record<string,string>={contact:t('担当者'),phone:t('電話番号'),email:t('メールアドレス'),address:t('住所'),type:t('取引区分'),position:t('役職'),location:t('所在地'),grade:t('鋼種・材質'),specification:t('規格・寸法'),threshold:t('補充基準数量')};
  readonly keys=({
