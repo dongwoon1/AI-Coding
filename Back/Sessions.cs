@@ -121,10 +121,26 @@ internal static class Sessions
         if (args.Length != 4 || args[3] is not ("admin" or "staff") ||
             !System.Text.RegularExpressions.Regex.IsMatch(args[1], @"^[a-zA-Z0-9._-]{2,64}$"))
             throw new ArgumentException("Usage: provision <login> <employee code> <admin|staff>");
-        var password = ReadPassword("New password (12-128 characters): ");
-        if (password.Length is < 12 or > 128 || string.IsNullOrWhiteSpace(password) ||
-            password != ReadPassword("Repeat password: "))
-            throw new ArgumentException("Invalid or mismatched passwords.");
+        string password;
+        while (true)
+        {
+            var input = ReadPassword("New password (12-128 characters): ");
+            if (input is null) { Environment.ExitCode = 1; return; }
+            if (input.Length is < 12 or > 128 || string.IsNullOrWhiteSpace(input))
+            {
+                Console.Error.WriteLine("Use 12-128 characters, not just spaces. Please try again.");
+                continue;
+            }
+            var confirmation = ReadPassword("Repeat password: ");
+            if (confirmation is null) { Environment.ExitCode = 1; return; }
+            if (input != confirmation)
+            {
+                Console.Error.WriteLine("Passwords do not match. Please enter both again.");
+                continue;
+            }
+            password = input;
+            break;
+        }
         await using var db = PortalDb.Connect(config, true);
         await using var cmd = db.CreateCommand("""
             WITH assigned AS (
@@ -146,17 +162,29 @@ internal static class Sessions
         Console.WriteLine("Account configured.");
     }
 
-    private static string ReadPassword(string prompt)
+    private static string? ReadPassword(string prompt)
     {
         Console.Write(prompt);
-        if (Console.IsInputRedirected) return Console.ReadLine() ?? "";
+        if (Console.IsInputRedirected) return Console.ReadLine();
         var text = new StringBuilder();
         while (true)
         {
             var key = Console.ReadKey(true);
             if (key.Key == ConsoleKey.Enter) { Console.WriteLine(); return text.ToString(); }
-            if (key.Key == ConsoleKey.Backspace && text.Length > 0) text.Length--;
-            if (!char.IsControl(key.KeyChar)) text.Append(key.KeyChar);
+            if (key.Key == ConsoleKey.Backspace)
+            {
+                if (text.Length > 0)
+                {
+                    text.Length--;
+                    Console.Write("\b \b");
+                }
+                continue;
+            }
+            if (!char.IsControl(key.KeyChar))
+            {
+                text.Append(key.KeyChar);
+                Console.Write('*');
+            }
         }
     }
 }
