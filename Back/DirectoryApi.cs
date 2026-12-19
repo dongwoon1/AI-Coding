@@ -87,7 +87,13 @@ internal static class DirectoryApi
     {
         if (!ListPage.TryRead(page,size,user,out var limit,out var offset)) return Results.BadRequest();
         if (!Catalogs.TryGetValue(kind, out var catalog)) return Results.NotFound();
-        if (catalog.AdminOnly && !user.IsInRole("admin")) return Results.Forbid();
+        if (catalog.AdminOnly && !user.IsInRole("admin"))
+        {
+            if (kind!="employees") return Results.Forbid();
+            await using var hr=db.CreateCommand("SELECT department='D06' FROM pay_people WHERE code=$1");
+            hr.Parameters.AddWithValue(user.FindFirstValue("employee")!);
+            if (await hr.ExecuteScalarAsync(ct) is not true) return Results.Forbid();
+        }
         if (q?.Length > 100 || page is < 1 or > 1000000) return Results.BadRequest();
 
         // All identifiers originate from the server-side catalog.

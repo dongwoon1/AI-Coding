@@ -1,3 +1,4 @@
+import {Access,payText} from './pay-text';
 import {MatSelectModule} from '@angular/material/select';
 import {ListState,ListControls,RemoveRecord} from './list-controls';
 import { t } from './i18n';
@@ -42,8 +43,10 @@ export class Directory {
    this.sort.set(field);this.page.set(1);this.expanded.set('');
  }
  readonly entries=httpResource<Entry[]>(()=>'/api/directory/'+this.kind+'?q='+encodeURIComponent(this.term())+'&page='+this.page()+this.listState.params()+(this.kind==='employees'?'&sort='+this.sort()+'&desc='+this.descending():''));
- readonly positions=httpResource<string[]>(()=>this.kind==='employees'?'/api/employee-positions':undefined);
- readonly departments=httpResource<Choice[]>(()=>this.kind==='employees'?'/api/choices/departments':undefined);
+ readonly pay=payText;
+ readonly rights=httpResource<Access[]>(()=>this.kind==='employees'?'/api/pay/access':undefined);
+ readonly positions=httpResource<string[]>(()=>this.kind==='employees'&&this.session.profile.value()?.admin?'/api/employee-positions':undefined);
+ readonly departments=httpResource<Choice[]>(()=>this.kind==='employees'&&this.session.profile.value()?.admin?'/api/choices/departments':undefined);
  readonly labels:Record<string,string>={contact:t('担当者'),phone:t('電話番号'),email:t('メールアドレス'),address:t('住所'),type:t('取引区分'),position:t('役職'),location:t('所在地'),grade:t('鋼種・材質'),specification:t('規格・寸法'),threshold:t('補充基準数量')};
  readonly keys=({
     partners:['type','contact','phone','email','address'],employees:['position','phone','email'],

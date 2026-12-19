@@ -52,7 +52,7 @@
 @else if(notices.hasValue()){
  @let messages=notices.value();
  @for(n of messages;track n.code){
- <details><summary><strong>{{n.title}}</strong><span class="muted">{{n.published|date:'yyyy/MM/dd':'+0900'}}　<author-contact [name]="n.author" [email]="n.email"/></span></summary><a class="preview" [routerLink]="['/announcements',n.code]"><span>{{n.body}}{{n.more?'…':''}}</span><strong>{{t('全文を読む')}} →</strong></a><remove-record area="announcements" [recordKey]="n.code" [label]="n.title" (removed)="page.set(1);notices.reload()"/></details>
+ <details><summary><strong>{{n.title}}</strong><span class="muted">{{n.published|date:'yyyy/MM/dd':'+0900'}}　<author-contact [name]="n.author" [email]="n.email"/></span><a mat-button [routerLink]="['/announcements',n.code]">{{pay.details}} →</a></summary><a class="preview" [routerLink]="['/announcements',n.code]"><span>{{n.body}}{{n.more?'…':''}}</span><strong>{{t('全文を読む')}} →</strong></a><remove-record area="announcements" [recordKey]="n.code" [label]="n.title" (removed)="page.set(1);notices.reload()"/></details>
  }@empty{<p class="muted">{{ t('お知らせはありません。') }}</p>}
  <list-controls [bottom]="true" [state]="listState" [total]="notices.hasValue()?(notices.value()[0]?.total??0):0"/>
 }

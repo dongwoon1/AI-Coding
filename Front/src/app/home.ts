@@ -1,3 +1,4 @@
+import {payText} from './pay-text';
 import {ListState,ListControls,RemoveRecord} from './list-controls';
 import {AuthorContact} from './author-contact';
 import { t, menuLabel, locale } from './i18n';
@@ -23,6 +24,7 @@ interface Notice {more:boolean;code:string;title:string;author:string;email:stri
  templateUrl:'./home.html',styleUrl:'./home.css'
 })
 export class Home {
+ readonly pay=payText;
  readonly t=t;
  readonly listState=new ListState();
  readonly session=inject(Session);

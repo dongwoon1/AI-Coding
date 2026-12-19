@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
+ ...['attendance-approval','payroll','salary-management'].map((path,i)=>({path,data:{area:['review','lines','salary'][i]},loadComponent:()=>import('./payroll').then(m=>m.Payroll)})),
  {path:'',loadComponent:()=>import('./home').then(m=>m.Home)},
  {path:'announcements/:code',loadComponent:()=>import('./announcement').then(m=>m.AnnouncementPage)},
  {path:'accounts',loadComponent:()=>import('./accounts').then(m=>m.Accounts)},

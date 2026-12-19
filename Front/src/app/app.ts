@@ -1,3 +1,5 @@
+import {Access,payText} from './pay-text';
+import {httpResource} from '@angular/common/http';
 import {MatMenu,MatMenuTrigger,MatMenuItem} from '@angular/material/menu';
 import { t, language, changeLanguage } from './i18n';
 import { Accounts } from './accounts';
@@ -27,6 +29,11 @@ export class App {
     if(!changeLanguage(select))this.error.set(t('言語設定を保存できませんでした。'));
  }
  readonly session = inject(Session);
+ readonly pay=payText;
+ readonly access=httpResource<Access[]>(()=>{
+   const profile=this.session.profile.hasValue()?this.session.profile.value():null;
+   return profile&&!profile.pending?'/api/pay/access':undefined;
+ });
  private readonly http = inject(HttpClient);
  private readonly router = inject(Router);
  readonly error=signal('');

@@ -1,7 +1,7 @@
 <a mat-button class="back" routerLink="/">{{ t('← ホーム') }}</a>
 <div class="heading"><div><span class="eyebrow">Directory</span><h1>{{title[kind]}}</h1></div>
 <div class="actions">
-@if(kind==='employees'){<a mat-stroked-button routerLink="/departments">{{ t('部署管理') }}</a>}
+@if(kind==='employees'&&session.profile.value()?.admin){<a mat-stroked-button routerLink="/departments">{{ t('部署管理') }}</a>}
 @if(kind==='departments'){<a mat-stroked-button routerLink="/employees">{{ t('社員管理') }}</a>}
 @if(kind==='items'){<a mat-stroked-button routerLink="/warehouses">{{ t('倉庫管理') }}</a>}
 @if(kind==='warehouses'){<a mat-stroked-button routerLink="/items">{{ t('品目管理') }}</a>}
@@ -76,6 +76,9 @@
 <div class="fields">
 @for(key of keys;track key){<div><small class="muted">{{labels[key]}}</small><p>{{display(key,row.profile?.[key])}}</p></div>}
 </div>
+@if(kind==='employees'&&rights.hasValue()&&rights.value()[0]?.hr){
+ <a mat-stroked-button routerLink="/salary-management" [queryParams]="{employee:row.code}">{{pay.request}}</a>
+}
 @if(kind==='partners'){<div class="actions"><a mat-stroked-button routerLink="/orders" [queryParams]="{partner:row.code}">{{ t('受注履歴') }}</a><a mat-stroked-button routerLink="/purchases" [queryParams]="{partner:row.code}">{{ t('発注履歴') }}</a></div>}
 @if(session.profile.value()?.admin){
 <details style="margin:14px 0"><summary>{{ t('変更履歴（最新30件）') }}</summary>

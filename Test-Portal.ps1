@@ -1,5 +1,6 @@
 param([switch]$Browser)
 $env:PortalDemo='false'
+$env:PayrollMail__Enabled='false'
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $root = Join-Path $env:LOCALAPPDATA 'AI-Coding'
@@ -23,6 +24,8 @@ $env:PGOPTIONS='-c client_min_messages=warning'
 $appPassword=(Get-Content "$root\runtime.conf" -Raw).Trim().Split(':')[-1]
 & $psql @conn -d $target -1 -q -f Database/schema.sql -f Database/seed.sql -f Database/runtime.sql
 if ($LASTEXITCODE -ne 0) {throw 'Test schema failed'}
+& $psql @conn -d $target -q -f Database/test-payroll.sql
+if ($LASTEXITCODE -ne 0) {throw 'Payroll checks failed'}
 $env:ConnectionStrings__Portal="Host=127.0.0.1;Port=55432;Database=$target;Username=portal_app;Password=$appPassword"
 $env:ConnectionStrings__Provision="Host=127.0.0.1;Port=55432;Database=$target;Username=portal_owner;Passfile=$env:PGPASSFILE"
 $appPassword=$null
@@ -214,6 +217,13 @@ try {
     $sample=Test-Api GET 'attendance?month=2026-12&employee=E01' 200
     if (32400 -notin $sample.seconds) {throw 'Shift duration mismatch'}
     $null=Test-Api GET 'attendance?month=2026-12&employee=E02' 200
+    $rights=Test-Api GET pay/access 200
+    if(!$rights.lines -or !$rights.salary -or !$rights.review){throw 'Payroll access missing'}
+    $null=Test-Api GET 'pay/list/lines?month=2026-10' 200
+    $null=Test-Api GET 'pay/list/review?month=2026-10' 200
+    $null=Test-Api GET 'pay/list/salary' 200
+    Test-Api POST 'pay/submit?month=2026-10' 400 @{}
+    Test-Api POST 'pay/request' 409 @{keys=@('N01')}
     $metrics=Test-Api GET dashboard 200
     if ($metrics.sales -lt 1 -or $metrics.jobs -lt 1) {throw 'Missing metrics'}
     Test-Api POST announcements 400 @{title=' ';body=''}
@@ -339,6 +349,10 @@ try {
     if ($staff.admin) {throw 'Wrong staff role'}
     Test-Api POST directory/partners 403 @{code='NO';name='Denied'}
     Test-Api GET directory/employees 403
+    Test-Api GET pay/list/salary 403
+    Test-Api GET 'pay/list/lines?month=2026-10' 403
+    Test-Api GET 'pay/list/review?month=2026-10' 403
+    Test-Api POST 'pay/decide' 400 @{keys=@([guid]::NewGuid().ToString());stage=1}
     Test-Api GET "directory/partners/$uid/history" 403
     Test-Api POST orders 403 $order
     Test-Api POST "orders/$uid/cancel" 403 @{reason="Blocked"}

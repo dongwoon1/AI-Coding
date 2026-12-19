@@ -1,0 +1,99 @@
+<a mat-button routerLink="/" class="back">{{t('← ホーム')}}</a>
+@if(target()&&area==='salary'){<a mat-button routerLink="/employees">{{t('社員管理')}}</a><a mat-button routerLink="/salary-management" (click)="target.set(null);show(null)">{{p.salary}}</a>}
+<div class="heading"><h1>{{p[area]}}</h1>
+ @if(area!=='salary'){
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+   <mat-label>{{p.month}}</mat-label>
+   <input matInput type="month" min="2000-01" max="9998-12" #period [value]="month()" [disabled]="busy()" (change)="change(period.value)">
+  </mat-form-field>
+ }
+</div>
+@if(message()){<p role="status">{{message()}}</p>}
+@if(data.error()){<p role="alert">{{p.error}}</p>}
+@else if(data.isLoading()){<p role="status">{{t('読み込み中…')}}</p>}
+@else if(detail();as r){
+ <button mat-button class="back" [disabled]="busy()" (click)="show(null)">← {{p.back}}</button>
+ <article class="panel">
+  <span class="eyebrow">{{r.team}} · {{r.employee}}</span>
+  <h2>{{r.name}}</h2>
+  <dl>
+   @if(area!=='salary'){
+    <div><dt>{{p.days}}</dt><dd>{{r.days}}</dd></div>
+    <div><dt>{{p.hours}}</dt><dd>{{r.hours}}</dd></div>
+    <div><dt>{{p.overtime}}</dt><dd>{{r.overtime}}</dd></div>
+   }
+   @if(area==='lines'){
+    @for(k of amounts;track k){
+     <div><dt>{{p[k]}}</dt><dd>{{r[k]|currency:'USD'}}</dd></div>
+    }
+    <div><dt>{{p.submitted}}</dt><dd>{{r.submitted_by}}</dd></div>
+    @if(r.processed_by){<div><dt>{{p.processed}}</dt><dd>{{r.processed_by}}</dd></div>}
+   }
+   @if(area==='review'){
+    <div><dt>{{p.signed}}</dt><dd>{{r.first_by||'—'}} → {{r.final_by||'—'}}</dd></div>
+   }@else{
+    <div><dt>{{p.annual}}</dt><dd>{{r.annual|currency:'USD'}}</dd></div>
+   }
+   @if(area==='salary'){
+    <div><dt>{{p.period}}</dt><dd>{{r.notice.slice(7)}}</dd></div>
+    <div><dt>{{p.outcome}}</dt><dd>{{r.outcome?p[r.outcome]:p.pending}}</dd></div>
+    <div><dt>{{p.stage}}</dt><dd>{{stages[r.stage]}}</dd></div>
+    <div><dt>{{p.signed}}</dt><dd>{{r.signed||'—'}}</dd></div>
+    @if(r.proposed){<div><dt>{{p.amount}}</dt><dd>{{r.proposed|currency:'USD'}}</dd></div>}
+    @if(r.effective){<div><dt>{{p.effective}}</dt><dd>{{r.effective}}</dd></div>}
+   }
+  </dl>
+  @if(r.sent!=null){<p>{{r.sent?p.sent:p.queued}}</p>}
+  @if(r.editable){
+   @if(!editing()){<button mat-flat-button (click)="editing.set(true)">{{p.request}}</button>}
+   @else{
+    <form class="bar" (submit)="$event.preventDefault();run('result',[r])">
+     <mat-form-field appearance="outline"><mat-label>{{p.outcome}}</mat-label>
+      <mat-select [formControl]="outcome"><mat-option value="agreed">{{p.agreed}}</mat-option><mat-option value="failed">{{p.failed}}</mat-option></mat-select>
+     </mat-form-field>
+     @if(outcome.value==='agreed'){
+      <mat-form-field appearance="outline"><mat-label>{{p.amount}}</mat-label>
+       <input matInput type="number" step=".01" min=".01" required [formControl]="amount">
+      </mat-form-field>
+     }
+     <button mat-flat-button [disabled]="busy()||(outcome.value==='agreed'&&(!amount.value||amount.invalid))">{{p.save}}</button>
+    </form>
+   }
+  }
+  @if(r.eligible){<button mat-flat-button [disabled]="busy()" (click)="run(area==='lines'?'process':area==='review'?'approve':'decide',[r])">{{area==='lines'?p.process:p.approve}}</button>}
+ </article>
+}@else{
+ <section class="panel">
+  @if(area==='review'){<p class="muted">{{p.hint}}</p>}
+  @if(area==='salary'){<p class="muted">{{stages.slice(1,5).join(' → ')}}</p>}
+  <div class="bar">
+   @if(area!=='lines'&&ready().length){<button mat-flat-button [disabled]="busy()" (click)="bulk()">{{p.all}} ({{ready().length}})</button>}
+   @if(area==='review'&&access.hasValue()&&access.value()[0]?.head){
+    <button mat-stroked-button [disabled]="busy()||!canSubmit()" (click)="run('submit',[])">{{p.submit}}</button>
+   }
+  </div>
+  <list-controls [state]="list" [total]="rows().length"/>
+  <div class="scroll"><table>
+   <thead><tr><th>{{p.staff}}</th><th>{{p.team}}</th>
+    @if(area==='salary'){<th>{{p.period}}</th><th>{{p.outcome}}</th><th>{{p.amount}}</th>}
+    @else{<th>{{p.days}}</th><th>{{p.hours}}</th><th>{{p.overtime}}</th>}
+    @if(area==='lines'){<th>{{p.gross}}</th>}
+    <th>{{p.stage}}</th><th>{{p.details}}</th>
+   </tr></thead>
+   <tbody>
+    @for(r of list.slice(rows());track r.id||r.employee){
+     <tr><td><button mat-button (click)="show(r)">{{r.name}}</button></td><td>{{r.team}}</td>
+      @if(area==='salary'){
+       <td>{{r.notice.slice(7)}}</td><td>{{r.outcome?p[r.outcome]:p.pending}}</td><td>{{(r.proposed|currency:'USD')||'—'}}</td>
+      }@else{<td>{{r.days}}</td><td>{{r.hours}}</td><td>{{r.overtime}}</td>}
+      @if(area==='lines'){<td>{{r.gross|currency:'USD'}}</td>}
+      <td>{{area==='salary'?stages[r.stage]:area==='lines'?(r.processed_by?p.processed:p.submitted):r.submitted?p.submitted:r.unfinished?p.open:p[r.needed]}}</td>
+      <td><button mat-stroked-button (click)="show(r)">{{p.details}}</button>
+      @if(r.eligible&&area!=='lines'){<button mat-button [disabled]="busy()" (click)="run(area==='review'?'approve':'decide',[r])">{{p.approve}}</button>}</td>
+     </tr>
+    }@empty{<tr><td colspan="8">{{p.empty}}</td></tr>}
+   </tbody>
+  </table></div>
+  <list-controls [state]="list" [total]="rows().length" [bottom]="true"/>
+ </section>
+}

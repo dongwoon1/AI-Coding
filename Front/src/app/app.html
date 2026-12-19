@@ -12,6 +12,12 @@
       <button type="button" class="dropdown" [matMenuTriggerFor]="navigation">{{t('メニュー')}}<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
       <mat-menu #navigation="matMenu" xPosition="before">
         <a mat-menu-item routerLink="/accounts">{{current.login}} · {{current.admin?t('管理者'):t('社員')}}</a>
+        @if(access.hasValue() && access.value()[0];as rights){
+          @if(rights.hr&&!current.admin){<a mat-menu-item routerLink="/employees">{{t('社員管理')}}</a>}
+          @if(rights.review){<a mat-menu-item routerLink="/attendance-approval">{{pay.review}}</a>}
+          @if(rights.lines){<a mat-menu-item routerLink="/payroll">{{pay.lines}}</a>}
+          @if(rights.salary){<a mat-menu-item routerLink="/salary-management">{{pay.salary}}</a>}
+        }
         @for(link of sections;track link.path){
           @if(!link.admin||current.admin){<a mat-menu-item [routerLink]="'/'+link.path">{{link.title}}</a>}
         }

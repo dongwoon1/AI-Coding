@@ -17,6 +17,7 @@ if (demo)
     builder.Services.AddDataProtection().SetApplicationName("CompanyPortal.Demo");
 Sessions.Configure(builder.Services, demo);
 builder.Services.AddSingleton(_ => PortalDb.Connect(builder.Configuration));
+builder.Services.AddHostedService<PayrollWorker>();
 var app = builder.Build();
 
 app.Use(async (context, next) =>
@@ -59,6 +60,7 @@ app.Use(async (context, next) =>
 Sessions.Map(app);
 app.MapPut("/api/password", Accounts.ChangePassword).RequireAuthorization().RequireRateLimiting("password");
 var api = app.MapGroup("/api").RequireAuthorization(p=>p.RequireAuthenticatedUser().RequireClaim("state","active"));
+Payroll.Map(api);
 Accounts.Map(api);
 Removals.Map(api);
 DirectoryApi.Map(api);

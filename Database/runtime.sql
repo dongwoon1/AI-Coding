@@ -179,3 +179,5 @@ BEGIN
       'active_'||link.col,link.col,link.tbl,link.area,link.col);
  END LOOP;
 END $$;
+
+\ir payroll.sql

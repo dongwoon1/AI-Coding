@@ -37,6 +37,11 @@ test('dashboard, working routes, responsive layout and logout',async({page},info
  await picker.selectOption('ja');
  await expect(button(page,'ログイン')).toBeVisible();
  await login(page);
+ for(const route of ['attendance-approval','payroll','salary-management']){
+   await page.goto('/'+route);
+   await expect(page.locator('section.panel table')).toBeVisible();
+ }
+ await page.goto('/');
  await expect(page.locator('.cards a')).toHaveCount(8);
  await expect(page.locator('.metrics a')).toHaveCount(4);
  await page.screenshot({path:info.outputPath('dashboard.png')});
@@ -48,6 +53,9 @@ test('dashboard, working routes, responsive layout and logout',async({page},info
  page.once('dialog',dialog=>dialog.accept());
  await button(page,'全社員に掲載').click();
  const posted=page.locator('details').filter({hasText:code}).first();
+ await posted.locator('summary a[href^="/announcements/"]').click();
+ await expect(page.locator('article p')).toHaveText(body);
+ await page.goBack();
  await posted.locator('.author').click();
  await expect(page.getByRole('dialog').locator('a')).toHaveAttribute('href','mailto:contact@example.invalid');
  await page.keyboard.press('Escape');

@@ -1,3 +1,6 @@
+import {payText} from './pay-text';
+import {signal} from '@angular/core';
+import {HttpClient} from '@angular/common/http';
 import {MatButtonModule} from '@angular/material/button';
 import {AuthorContact} from './author-contact';
 import {Component,inject} from '@angular/core';
@@ -24,6 +27,13 @@ interface Article {
     <h1>{{notice.title}}</h1>
     <div class="muted"><author-contact [name]="notice.author" [email]="notice.email"/> · {{notice.published|date:'yyyy/MM/dd HH:mm':'+0900'}}</div>
     <p>{{notice.body}}</p>
+    @if(windowState.hasValue() && windowState.value()[0];as w){
+      <section>
+        <button mat-flat-button [disabled]="busy()||!w.active||w.requested" (click)="request()">{{pay.request}}</button>
+        @if(w.requested){ {{w.sent?pay.sent:pay.queued}} }@else if(!w.active){ {{pay.closed}} }
+        @if(error()){<p role="alert">{{pay.error}}</p>}
+      </section>
+    }
     @if(notice.files.length){<h2>{{t('添付ファイル')}} ({{notice.files.length}})</h2>}
     @for(file of notice.files;track file.id){
       @let url=base+'/files/'+file.id;
@@ -45,6 +55,20 @@ interface Article {
 })
 export class AnnouncementPage {
  readonly t=t;
+ readonly pay=payText;
+ readonly code=inject(ActivatedRoute).snapshot.paramMap.get('code')!;
+ readonly http=inject(HttpClient);
+ readonly busy=signal(false);
+ readonly error=signal(false);
+ readonly windowState=httpResource<{active:boolean;requested:boolean;sent:boolean}[]>(()=>
+   this.code.startsWith('SALARY-')?'/api/pay/window?notice='+encodeURIComponent(this.code):undefined);
+ request(){
+   this.busy.set(true);
+   this.http.post('/api/pay/request',{keys:[this.code]}).subscribe({
+     next:()=>{this.windowState.reload();this.busy.set(false);},
+     error:()=>{this.error.set(true);this.busy.set(false);this.windowState.reload();}
+   });
+ }
  readonly base='/api/announcements/'+encodeURIComponent(inject(ActivatedRoute).snapshot.paramMap.get('code')!);
  readonly article=httpResource<Article[]>(()=>this.base);
  kb(bytes:number){return Math.ceil(bytes/1024);}
